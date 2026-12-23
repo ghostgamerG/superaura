@@ -5,6 +5,9 @@ struct Feature: Identifiable {
     let title: String
     let icon: String?
     let status: String
+    let fileId: String?
+    let rel: String?
+    let addOnly: Bool?
 }
 
 struct Page {
@@ -14,25 +17,34 @@ struct Page {
     let titleIcon: String
 }
 
-let pages: [Page] = [
-    Page(tab: "AIM", tabIcon: "scope", title: "AIMS", titleIcon: "scope"),
-    Page(tab: "CHAMS", tabIcon: "eye.fill", title: "CHAMS", titleIcon: "eye.fill"),
-    Page(tab: "TEXTURE", tabIcon: "paintbrush.fill", title: "TEXTURE", titleIcon: "paintbrush.fill"),
-    Page(tab: "MISC", tabIcon: "gearshape.2.fill", title: "MISC", titleIcon: "gearshape.2.fill"),
-    Page(tab: "C++", tabIcon: "chevron.left.forwardslash.chevron.right", title: "C++", titleIcon: "chevron.left.forwardslash.chevron.right")
-]
-
 let relA = "Documents/contentcache/Compulsory/ios/gameassetbundles/avatar/assetindexer.U6Zffc4YIR3DslNj3cXvYGAqz58~3D"
 
-func feat(_ t: String, _ s: String = "safe", _ file: String? = nil) -> Feature {
-    Feature(id: t, title: t, icon: nil, status: s, fileId: file, rel: relA)
+var pages: [Page] = []
+
+func tabIcon(_ t: String) -> String {
+    switch t.lowercased() {
+    case "aim", "aims": return "scope"
+    case "chams": return "eye.fill"
+    case "texture", "skins", "skin": return "paintbrush.fill"
+    case "misc": return "gearshape.2.fill"
+    case "c++", "cpp": return "chevron.left.forwardslash.chevron.right"
+    case "button", "buttons": return "bolt.fill"
+    default: return "square.stack.3d.up.fill"
+    }
 }
 
-let samples: [[Feature]] = [
-    [feat("AIM NECK X ANTENA"), feat("AIM BOT C+"), feat("AIM DRAG C+"), feat("AIM SIDE X", "risk"), feat("AIM VORTEX"), feat("MAGIC C+"), feat("AIM X LOCK")],
-    [feat("Character Chams"), feat("Weapon Chams RGB"), feat("Weapon Champs White"), feat("Weapon Chams Spider"), feat("Character Chams Glow", "risk")],
-    [feat("SKIN PACK A"), feat("SKIN PACK B"), feat("GUN SKIN GOLD", "black"), feat("GUN SKIN NEON")],
-    [feat("FORCE 120 FPS"), feat("ANTENA BOOST"), feat("NO RECOIL"), feat("FAST SWITCH")],
-    [feat("C++ CORE"), feat("MEMORY PATCH", "risk"), feat("ENGINE TWEAK")]
-]
+func buildPages(_ cfg: AppConfig) -> [Page] {
+    let items = cfg.features ?? []
+    var order: [String] = []
+    for f in items where !order.contains(f.tab) { order.append(f.tab) }
+    let names = cfg.tabs ?? [:]
+    return order.map { t in
+        let n = (names[t] ?? t).uppercased()
+        return Page(tab: n, tabIcon: tabIcon(t), title: n, titleIcon: tabIcon(t))
+    }
+}
 
+func mapFeature(_ f: FeatureItem) -> Feature {
+    Feature(id: f.id, title: f.title, icon: f.iconHash, status: f.status ?? "safe",
+            fileId: f.fileId, rel: f.target ?? relA, addOnly: f.addOnly)
+}

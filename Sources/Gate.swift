@@ -98,14 +98,15 @@ struct AuthView: View {
         step = 1
 
         do {
-            let reply = try await API.shared.auth(key: key)
+            let reply = try await API.shared.auth(key: key.trimmingCharacters(in: .whitespacesAndNewlines))
             for _ in 0..<40 {
                 try? await Task.sleep(nanoseconds: 14_000_000)
                 progress += 1
             }
             step = 2
-            let exp = reply.expiresTs.map { Date(timeIntervalSince1970: $0 / 1000) }
-                ?? Date().addingTimeInterval(7 * 86400)
+            let iso = (reply["expires_at"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) }
+            let num = (reply["expiresAt"] as? Double) ?? (reply["expires"] as? Double)
+            let exp = iso ?? num.map { Date(timeIntervalSince1970: $0) } ?? Date().addingTimeInterval(7 * 86400)
             Session.save(key: key, expiry: exp)
             progress = 100
             try? await Task.sleep(nanoseconds: 350_000_000)
@@ -120,7 +121,8 @@ struct AuthView: View {
             busy = false
             progress = 0
             step = 0
-            self.error = "Key invalid or expired"
+            if let e = error as? APIError, case .http(_, let m) = e, !m.isEmpty { self.error = m } else { self.error = "COULD NOT VERIFY YOUR KEY" }
         }
     }
 }
+

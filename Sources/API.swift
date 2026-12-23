@@ -7,31 +7,18 @@ struct FeatureItem: Identifiable, Decodable {
     let title: String
     let tab: String
     let status: String?
-    let statusText: String?
-    let statusColor: String?
-    let blocked: Bool?
     let fileId: String?
     let sha256: String?
     let iconHash: String?
     let target: String?
     let addOnly: Bool?
-    let extraFile: String?
-    let extraTarget: String?
 }
 
 struct AppConfig: Decodable {
     let brand: String?
-    let homeTitle: String?
-    let homeSubtitle: String?
-    let accentHex: String?
-    let website: String?
-    let telegram: String?
-    let discord: String?
-    let maintenance: Bool?
     let announcement: String?
     let supported: Bool?
     let reason: String?
-    let freeTrial: Bool?
     let tabs: [String: String]?
     let features: [FeatureItem]?
 }
@@ -44,7 +31,6 @@ enum APIError: Error {
 
 final class API {
     static let shared = API()
-    static let base = URL(string: Obf.base)!
 
     var userKey: String {
         get { UserDefaults.standard.string(forKey: Obf.kUser) ?? "" }
@@ -58,8 +44,14 @@ final class API {
         return v
     }
 
+    func url(_ path: String) -> URL {
+        URL(string: Obf.base + path) ?? URL(string: Obf.base)!
+    }
+
+    func iconURL(_ hash: String) -> URL { url(Obf.pArt + "/" + hash) }
+
     private func request(_ path: String, method: String = "GET", body: [String: Any]? = nil) -> URLRequest {
-        var r = URLRequest(url: Self.base.appendingPathComponent(path))
+        var r = URLRequest(url: url(path))
         r.httpMethod = method
         r.setValue(Obf.hJSON, forHTTPHeaderField: Obf.hCT)
         r.setValue(Obf.hBearer + userKey, forHTTPHeaderField: Obf.hAuth)
@@ -75,7 +67,7 @@ final class API {
             let (data, resp) = try await URLSession.shared.data(for: request(path, method: method, body: body))
             guard let http = resp as? HTTPURLResponse else { throw APIError.network }
             if http.statusCode != 200 {
-                let msg = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])??["message"] as? String ?? ""
+                let msg = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["message"] as? String ?? ""
                 throw APIError.http(http.statusCode, msg)
             }
             return try JSONDecoder().decode(T.self, from: data)
@@ -86,31 +78,23 @@ final class API {
         }
     }
 
-    func iconURL(_ hash: String) -> URL { Self.base.appendingPathComponent(Obf.pArt + "/" + hash) }
+    func config() async throws -> AppConfig { try await send(Obf.pConfig) }
 
-    func config() async throws -> AppConfig {
-        try await send(Obf.pConfig)
-    }
-
-    struct AuthReply: Decodable {
-        let valid: Bool?
-        let message: String?
-        let expiresTs: Double?
-        let planLabel: String?
-        let features: [String]?
-    }
-
-    func auth(key: String) async throws -> AuthReply {
+    func auth(key: String) async throws -> [String: Any] {
         userKey = key
-        return try await send(Obf.pAuth, method: "POST", body: ["key": key, Obf.kHwid: hwid])
+        let (data, resp) = try await URLSession.shared.data(for: request(Obf.pAuth, method: "POST", body: ["key": key, Obf.kHwid: hwid]))
+        guard let http = resp as? HTTPURLResponse else { throw APIError.network }
+        let obj = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]) ?? [:]
+        if http.statusCode != 200 { throw APIError.http(http.statusCode, obj["message"] as? String ?? "") }
+        return obj
     }
 
     func resetKey() async throws {
         let _: [String: String] = try await send(Obf.pReset, method: "POST")
     }
 
-    func download(feature: String) async throws -> Data {
-        let (data, resp) = try await URLSession.shared.data(for: request(Obf.pDown + "?f=" + feature))
+    func download(feature fileId: String) async throws -> Data {
+        let (data, resp) = try await URLSession.shared.data(for: request(Obf.pDown + "?f=" + fileId))
         guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else { throw APIError.network }
         if let want = http.value(forHTTPHeaderField: "X-Mod-Sha256"), !want.isEmpty {
             let got = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
@@ -120,9 +104,6 @@ final class API {
     }
 
     func clientLog(_ level: String, _ msg: String) async {
-        _ = try? await send(Obf.pLog, method: "POST", body: ["level": level, "message": msg]) as [String: String]
+        let _: [String: String]? = try? await send(Obf.pLog, method: "POST", body: ["level": level, "message": msg])
     }
 }
-
-
-

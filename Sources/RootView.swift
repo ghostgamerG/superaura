@@ -7,6 +7,9 @@ struct RootView: View {
     @State private var selected = 0
     @State private var endDate = Date().addingTimeInterval(7 * 86400)
     @State private var showSettings = false
+    @State private var groups: [[Feature]] = []
+    @State private var err: String?
+    @State private var loaded = false
 
     private var splashBinding: Binding<Bool> {
         Binding(get: { stage == .splash }, set: { if !$0 { stage = .panel } })
@@ -30,13 +33,13 @@ struct RootView: View {
                     case .auth:
                         AuthView { withAnimation(.easeInOut(duration: 0.3)) { stage = .panel } }
                     case .panel:
-                        PageView(page: pages[selected], items: samples[selected], endDate: endDate)
-                            .id(selected)
-                            .transition(.opacity)
+                        panel
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if stage == .panel { TabBar(selected: $selected, splash: splashBinding) }
+                if stage == .panel && !pages.isEmpty {
+                    TabBar(selected: $selected, splash: splashBinding)
+                }
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 4)
@@ -48,17 +51,59 @@ struct RootView: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
         )
-        .sheet(isPresented: $showSettings) { SettingsView() }
-        .onReceive(NotificationCenter.default.publisher(for: .loggedOut)) { _ in stage = .auth }
-        .onReceive(Timer.publish(every: 15, on: .main, in: .common).autoconnect()) { _ in
-            if stage == .panel && !Session.valid { stage = .auth }
-        }
         .preferredColorScheme(.dark)
+        .sheet(isPresented: $showSettings) { SettingsView() }
         .onAppear {
-            if let e = Session.expiry { endDate = e }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
                 withAnimation(.easeInOut(duration: 0.4)) { stage = .support }
             }
+        }
+    }
+
+    @ViewBuilder private var panel: some View {
+        if pages.isEmpty {
+            VStack(spacing: 12) {
+                if err == nil { ProgressView().tint(neon) }
+                Text(err ?? "LOADING CONTROLS").font(.system(size: 13, weight: .bold)).foregroundColor(.gray)
+                if err != nil {
+                    Button { Task { await load() } } label: {
+                        Text("RETRY").font(.system(size: 14, weight: .heavy))
+                            .padding(.horizontal, 22).padding(.vertical, 10)
+                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(neon, lineWidth: 1.5))
+                    }
+                    .buttonStyle(PressStyle())
+                }
+            }
+            .onAppear { if !loaded { loaded = true; Task { await load() } } }
+        } else {
+            PageView(page: pages[min(selected, pages.count - 1)],
+                     items: groups[min(selected, groups.count - 1)],
+                     endDate: endDate)
+                .id(selected)
+                .transition(.opacity)
+                .onAppear { if !loaded { loaded = true; Task { await load() } } }
+        }
+    }
+
+    private func load() async {
+        do {
+            let cfg = try await API.shared.config()
+            let p = buildPages(cfg)
+            let names = cfg.tabs ?? [:]
+            var g: [[Feature]] = p.map { _ in [] }
+            for f in cfg.features ?? [] {
+                let n = (names[f.tab] ?? f.tab).uppercased()
+                if let i = p.firstIndex(where: { $0.tab == n }) { g[i].append(mapFeature(f)) }
+            }
+            await MainActor.run {
+                pages = p
+                groups = g
+                if selected >= p.count { selected = 0 }
+                if let s = Session.expiry { endDate = s }
+                err = nil
+            }
+        } catch {
+            await MainActor.run { if pages.isEmpty { err = "CONNECT TO THE INTERNET" } }
         }
     }
 }
