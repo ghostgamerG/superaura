@@ -8,6 +8,8 @@
 
 typedef int (*consume_t)(const char *);
 
+extern xpc_connection_t xpc_connection_create_mach_service(const char *name, dispatch_queue_t targetq, uint64_t flags);
+
 @implementation SPContainer
 
 + (NSString *)dataPathForBundle:(NSString *)bundle error:(NSString **)error {
@@ -61,4 +63,5 @@ typedef int (*consume_t)(const char *);
 }
 
 @end
+
 
