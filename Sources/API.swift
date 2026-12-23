@@ -90,7 +90,10 @@ final class API {
 
     func auth(key: String) async throws -> [String: Any] {
         userKey = key
-        let (data, resp) = try await URLSession.shared.data(for: request(Obf.pAuth, method: "POST", body: ["key": key, Obf.kHwid: hwid]))
+        token = ""
+        var req = request(Obf.pAuth, method: "POST", body: ["key": key, Obf.kHwid: hwid])
+        req.setValue(Obf.hBearer + key, forHTTPHeaderField: Obf.hAuth)
+        let (data, resp) = try await URLSession.shared.data(for: req)
         guard let http = resp as? HTTPURLResponse else { throw APIError.network }
         let obj = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]) ?? [:]
         if http.statusCode != 200 { throw APIError.http(http.statusCode, (obj["message"] as? String) ?? (obj["error"] as? String) ?? "") }
@@ -116,3 +119,4 @@ final class API {
         let _: [String: Any]? = try? await send(Obf.pLog, method: "POST", body: ["level": level, "message": msg])
     }
 }
+
