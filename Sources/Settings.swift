@@ -66,7 +66,7 @@ struct SettingsView: View {
                     row {
                         HStack {
                             Image(systemName: "key.fill").foregroundColor(neon)
-                            Text(keyMask).font(.system(size: 14, weight: .bold)).monospaced()
+                            Text(keyMask).font(.system(size: 14, weight: .bold, design: .monospaced))
                             Spacer()
                             Text(timeLeft).font(.system(size: 13, weight: .bold)).foregroundColor(.green)
                         }
@@ -116,3 +116,4 @@ struct SettingsView: View {
         content().padding(14)
     }
 }
+
