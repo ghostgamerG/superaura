@@ -8,6 +8,7 @@
 
 typedef int (*consume_t)(const char *);
 
+extern int xpc_dictionary_dup_fd(xpc_object_t xdict, const char *key);
 extern xpc_connection_t xpc_connection_create_mach_service(const char *name, dispatch_queue_t targetq, uint64_t flags);
 
 @implementation SPContainer
@@ -63,6 +64,7 @@ extern xpc_connection_t xpc_connection_create_mach_service(const char *name, dis
 }
 
 @end
+
 
 
 
