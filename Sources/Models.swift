@@ -22,8 +22,10 @@ let pages: [Page] = [
     Page(tab: "C++", tabIcon: "chevron.left.forwardslash.chevron.right", title: "C++", titleIcon: "chevron.left.forwardslash.chevron.right")
 ]
 
-func feat(_ t: String, _ s: String = "safe", _ icon: String? = nil) -> Feature {
-    Feature(id: t, title: t, icon: icon, status: s)
+let relA = "Documents/contentcache/Compulsory/ios/gameassetbundles/avatar/assetindexer.U6Zffc4YIR3DslNj3cXvYGAqz58~3D"
+
+func feat(_ t: String, _ s: String = "safe", _ file: String? = nil) -> Feature {
+    Feature(id: t, title: t, icon: nil, status: s, fileId: file, rel: relA)
 }
 
 let samples: [[Feature]] = [
@@ -33,3 +35,4 @@ let samples: [[Feature]] = [
     [feat("FORCE 120 FPS"), feat("ANTENA BOOST"), feat("NO RECOIL"), feat("FAST SWITCH")],
     [feat("C++ CORE"), feat("MEMORY PATCH", "risk"), feat("ENGINE TWEAK")]
 ]
+

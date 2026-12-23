@@ -82,6 +82,7 @@ struct PageView: View {
 struct CardView: View {
     let feature: Feature
     @State private var on = false
+    @State private var err: String?
 
     private var blocked: Bool { feature.status == "black" }
     private var tint: Color {
@@ -109,8 +110,18 @@ struct CardView: View {
     var body: some View {
         Button {
             guard !blocked else { return }
-            on.toggle()
-            Sound.shared.toggle(on: on)
+            let next = !on
+            on = next
+            err = nil
+            Sound.shared.toggle(on: next)
+            if next {
+                Task {
+                    do { try await Patch.apply(feature) }
+                    catch { on = false; err = "FAILED" }
+                }
+            } else {
+                Patch.restore(feature)
+            }
         } label: {
             HStack(spacing: 14) {
                 iconView
@@ -120,7 +131,7 @@ struct CardView: View {
                         Text(blocked ? "Locked" : (on ? "Applied" : "Ready")).font(.system(size: 13))
                         Badge(text: statusText, color: statusColor)
                     }
-                    Badge(text: on ? "ACTIVE" : "STANDBY", color: on ? .green : .gray)
+                    Badge(text: err ?? (on ? "ACTIVE" : "STANDBY"), color: err != nil ? .red : (on ? .green : .gray))
                 }
                 Spacer()
                 Circle().fill(on ? Color.green : Color.white.opacity(0.2)).frame(width: 16, height: 16)
@@ -214,3 +225,4 @@ struct TabBar: View {
         .overlay(RoundedRectangle(cornerRadius: 26).stroke(Color.red, lineWidth: 1.5))
     }
 }
+
