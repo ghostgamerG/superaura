@@ -1,0 +1,28 @@
+﻿name: SuperAura
+options:
+  bundleIdPrefix: com.superaura
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  SuperAura:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.apple.mobile.MobileHouseArrest
+        INFOPLIST_FILE: Info.plist
+        CODE_SIGN_ENTITLEMENTS: SuperAura.entitlements
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: "NO"
+schemes:
+  SuperAura:
+    build:
+      targets:
+        SuperAura: all

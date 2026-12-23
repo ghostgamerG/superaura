@@ -1,0 +1,23 @@
+﻿name: build
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - run: |
+          xcodebuild -project SuperAura.xcodeproj -scheme SuperAura -configuration Release \
+            -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - run: |
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/SuperAura.app out/Payload/
+          cd out && zip -qry ../SuperAura.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SuperAura-ipa
+          path: SuperAura.ipa
