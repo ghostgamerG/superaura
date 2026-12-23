@@ -24,6 +24,8 @@ struct AppConfig: Decodable {
     let features: [FeatureItem]?
 }
 
+struct Ack: Decodable {}
+
 enum APIError: Error {
     case http(Int, String)
     case network
@@ -100,7 +102,7 @@ final class API {
     }
 
     func resetKey() async throws {
-        let _: [String: Any] = try await send(Obf.pReset, method: "POST")
+        let _: Ack = try await send(Obf.pReset, method: "POST")
     }
 
     func download(feature fileId: String) async throws -> Data {
@@ -114,6 +116,7 @@ final class API {
     }
 
     func clientLog(_ level: String, _ msg: String) async {
-        let _: [String: Any]? = try? await send(Obf.pLog, method: "POST", body: ["level": level, "message": msg])
+        let _: Ack? = try? await send(Obf.pLog, method: "POST", body: ["level": level, "message": msg])
     }
 }
+
