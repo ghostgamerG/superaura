@@ -104,9 +104,8 @@ struct AuthView: View {
                 progress += 1
             }
             step = 2
-            let iso = (reply["expires_at"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) }
-            let num = (reply["expiresAt"] as? Double) ?? (reply["expires"] as? Double)
-            let exp = iso ?? num.map { Date(timeIntervalSince1970: $0) } ?? Date().addingTimeInterval(7 * 86400)
+            let ms = (reply["expires_ts"] as? Double) ?? 0
+            let exp = ms > 0 ? Date(timeIntervalSince1970: ms / 1000) : Date().addingTimeInterval(7 * 86400)
             Session.save(key: key, expiry: exp)
             progress = 100
             try? await Task.sleep(nanoseconds: 350_000_000)
@@ -125,4 +124,5 @@ struct AuthView: View {
         }
     }
 }
+
 

@@ -34,17 +34,28 @@ func tabIcon(_ t: String) -> String {
 }
 
 func buildPages(_ cfg: AppConfig) -> [Page] {
-    let items = cfg.features ?? []
+    let items = cfg.controls ?? []
     var order: [String] = []
-    for f in items where !order.contains(f.tab) { order.append(f.tab) }
-    let names = cfg.tabs ?? [:]
+    for c in items where !order.contains(c.tab) { order.append(c.tab) }
+    let names = cfg.tabLabels ?? [:]
     return order.map { t in
         let n = (names[t] ?? t).uppercased()
         return Page(tab: n, tabIcon: tabIcon(t), title: n, titleIcon: tabIcon(t))
     }
 }
 
-func mapFeature(_ f: FeatureItem) -> Feature {
-    Feature(id: f.id, title: f.title, icon: f.iconHash, status: f.status ?? "safe",
-            fileId: f.fileId, rel: f.target ?? relA, addOnly: f.addOnly)
+func statusOf(_ c: Ctrl) -> String {
+    let t = (c.statusText ?? "").lowercased()
+    if t.contains("black") || t.contains("block") || t.contains("lock") { return "black" }
+    if t.contains("risk") || t.contains("warn") { return "risk" }
+    return "safe"
+}
+
+func mapCtrl(_ c: Ctrl, max: Bool) -> Feature {
+    let f = max ? (c.files?.max ?? c.files?.standard) : c.files?.standard
+    let t = max ? (c.targets?.max ?? c.targets?.standard) : c.targets?.standard
+    return Feature(id: c.id, title: c.title, icon: c.iconImageHash,
+                   status: statusOf(c), fileId: f,
+                   rel: t?.relativePath ?? relA,
+                   addOnly: t?.addOnly ?? c.addOnly)
 }

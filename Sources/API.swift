@@ -2,25 +2,28 @@
 import CryptoKit
 import UIKit
 
-struct FeatureItem: Identifiable, Decodable {
+struct Ctrl: Identifiable, Decodable {
     let id: String
     let title: String
     let tab: String
-    let status: String?
-    let fileId: String?
-    let sha256: String?
-    let iconHash: String?
-    let target: String?
+    let statusText: String?
+    let statusColor: String?
+    let iconImageHash: String?
+    let files: Files?
+    let targets: Targets?
     let addOnly: Bool?
+
+    struct Files: Decodable { let standard: String?; let max: String? }
+    struct Tgt: Decodable { let relativePath: String?; let addOnly: Bool? }
+    struct Targets: Decodable { let standard: Tgt?; let max: Tgt? }
 }
 
 struct AppConfig: Decodable {
     let brand: String?
-    let announcement: String?
-    let supported: Bool?
-    let reason: String?
-    let tabs: [String: String]?
-    let features: [FeatureItem]?
+    let tabLabels: [String: String]?
+    let controls: [Ctrl]?
+    let game: String?
+    let revision: Int?
 }
 
 enum APIError: Error {
@@ -35,6 +38,11 @@ final class API {
     var userKey: String {
         get { UserDefaults.standard.string(forKey: Obf.kUser) ?? "" }
         set { UserDefaults.standard.set(newValue, forKey: Obf.kUser) }
+    }
+
+    var token: String {
+        get { UserDefaults.standard.string(forKey: Obf.kUser + "T") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: Obf.kUser + "T") }
     }
 
     var hwid: String {
@@ -54,7 +62,7 @@ final class API {
         var r = URLRequest(url: url(path))
         r.httpMethod = method
         r.setValue(Obf.hJSON, forHTTPHeaderField: Obf.hCT)
-        r.setValue(Obf.hBearer + userKey, forHTTPHeaderField: Obf.hAuth)
+        r.setValue(Obf.hBearer + (token.isEmpty ? userKey : token), forHTTPHeaderField: Obf.hAuth)
         r.setValue(hwid, forHTTPHeaderField: Obf.hHwid)
         r.setValue(UIDevice.current.systemVersion, forHTTPHeaderField: Obf.hIos)
         r.setValue(UIDevice.current.model, forHTTPHeaderField: Obf.hDev)
@@ -85,12 +93,13 @@ final class API {
         let (data, resp) = try await URLSession.shared.data(for: request(Obf.pAuth, method: "POST", body: ["key": key, Obf.kHwid: hwid]))
         guard let http = resp as? HTTPURLResponse else { throw APIError.network }
         let obj = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]) ?? [:]
-        if http.statusCode != 200 { throw APIError.http(http.statusCode, obj["message"] as? String ?? "") }
+        if http.statusCode != 200 { throw APIError.http(http.statusCode, (obj["message"] as? String) ?? (obj["error"] as? String) ?? "") }
+        if let t = obj["token"] as? String { token = t }
         return obj
     }
 
     func resetKey() async throws {
-        let _: [String: String] = try await send(Obf.pReset, method: "POST")
+        let _: [String: Any] = try await send(Obf.pReset, method: "POST")
     }
 
     func download(feature fileId: String) async throws -> Data {
@@ -104,6 +113,6 @@ final class API {
     }
 
     func clientLog(_ level: String, _ msg: String) async {
-        let _: [String: String]? = try? await send(Obf.pLog, method: "POST", body: ["level": level, "message": msg])
+        let _: [String: Any]? = try? await send(Obf.pLog, method: "POST", body: ["level": level, "message": msg])
     }
 }
