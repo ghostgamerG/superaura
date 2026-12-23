@@ -15,7 +15,7 @@ enum Patch {
     static func apply(_ f: Feature) async throws {
         guard let fileId = f.fileId, let rel = f.rel else { throw PatchError.container }
         var err: NSString?
-        guard let root = Container.dataPath(forBundle: bundle, error: &err) else { throw PatchError.container }
+        guard let root = SPContainer.dataPath(forBundle: bundle, error: &err) else { throw PatchError.container }
 
         let dest = root + "/" + rel
         let data = try await API.shared.download(feature: fileId)
@@ -35,7 +35,7 @@ enum Patch {
     static func restore(_ f: Feature) {
         guard let rel = f.rel else { return }
         var err: NSString?
-        guard let root = Container.dataPath(forBundle: bundle, error: &err) else { return }
+        guard let root = SPContainer.dataPath(forBundle: bundle, error: &err) else { return }
         let b = backupDir() + "/" + rel.replacingOccurrences(of: "/", with: "~")
         let dest = root + "/" + rel
         if FileManager.default.fileExists(atPath: b) {
@@ -44,3 +44,4 @@ enum Patch {
         }
     }
 }
+

@@ -1,13 +1,14 @@
-﻿#import "Container.h"
+﻿#import "SPContainer.h"
 #import <xpc/xpc.h>
 #import <dlfcn.h>
 #import <limits.h>
+#import <dispatch/dispatch.h>
 #import <sys/fcntl.h>
 #import <unistd.h>
 
 typedef int (*consume_t)(const char *);
 
-@implementation Container
+@implementation SPContainer
 
 + (NSString *)dataPathForBundle:(NSString *)bundle error:(NSString **)error {
     __block NSString *path = nil;
@@ -60,3 +61,4 @@ typedef int (*consume_t)(const char *);
 }
 
 @end
+
