@@ -6,6 +6,7 @@ struct RootView: View {
     @State private var stage: Stage = .splash
     @State private var selected = 0
     @State private var endDate = Date().addingTimeInterval(7 * 86400)
+    @State private var showSettings = false
 
     private var splashBinding: Binding<Bool> {
         Binding(get: { stage == .splash }, set: { if !$0 { stage = .panel } })
@@ -19,13 +20,13 @@ struct RootView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 10) {
-                if stage == .panel { HeaderView() }
+                if stage == .panel { HeaderView { showSettings = true } }
                 ZStack {
                     switch stage {
                     case .splash:
                         SplashView().transition(.opacity)
                     case .support:
-                        SupportView { withAnimation(.easeInOut(duration: 0.3)) { stage = .auth } }
+                        SupportView { withAnimation(.easeInOut(duration: 0.3)) { stage = Session.valid ? .panel : .auth } }
                     case .auth:
                         AuthView { withAnimation(.easeInOut(duration: 0.3)) { stage = .panel } }
                     case .panel:
@@ -47,8 +48,14 @@ struct RootView: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
         )
+        .sheet(isPresented: $showSettings) { SettingsView() }
+        .onReceive(NotificationCenter.default.publisher(for: .loggedOut)) { _ in stage = .auth }
+        .onReceive(Timer.publish(every: 15, on: .main, in: .common).autoconnect()) { _ in
+            if stage == .panel && !Session.valid { stage = .auth }
+        }
         .preferredColorScheme(.dark)
         .onAppear {
+            if let e = Session.expiry { endDate = e }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
                 withAnimation(.easeInOut(duration: 0.4)) { stage = .support }
             }

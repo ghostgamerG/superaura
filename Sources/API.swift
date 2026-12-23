@@ -86,6 +86,8 @@ final class API {
         }
     }
 
+    func iconURL(_ hash: String) -> URL { Self.base.appendingPathComponent(Obf.pArt + "/" + hash) }
+
     func config() async throws -> AppConfig {
         try await send(Obf.pConfig)
     }
@@ -121,5 +123,6 @@ final class API {
         _ = try? await send(Obf.pLog, method: "POST", body: ["level": level, "message": msg]) as [String: String]
     }
 }
+
 
 

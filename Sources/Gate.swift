@@ -1,107 +1,126 @@
 ﻿import SwiftUI
 
-struct SupportView: View {
-    let onContinue: () -> Void
-    @State private var supported: Bool? = nil
-
-    var body: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            Image(systemName: supported == true ? "checkmark.shield.fill" : "exclamationmark.shield.fill")
-                .font(.system(size: 64))
-                .foregroundColor(supported == true ? .green : .red)
-                .modifier(Pulse(color: supported == true ? .green : .red))
-            Text(supported == nil ? "CHECKING DEVICE" : (supported == true ? "DEVICE SUPPORTED" : "UNSUPPORTED DEVICE"))
-                .font(.system(size: 19, weight: .heavy))
-                .foregroundColor(supported == nil ? .white : (supported == true ? .green : .red))
-
-            VStack(spacing: 9) {
-                row("Device", DeviceInfo.model)
-                row("iOS", DeviceInfo.ios)
-                row("Status", supported == nil ? "..." : (supported == true ? "VERIFIED" : "BLOCKED"))
-            }
-            .padding(14)
-            .background(RoundedRectangle(cornerRadius: 18).fill(Color.black.opacity(0.7)))
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke((supported == true ? Color.green : .red).opacity(0.5)))
-
-            if supported == true {
-                Button { onContinue() } label: {
-                    Text("CONTINUE").font(.system(size: 15, weight: .heavy))
-                        .frame(maxWidth: .infinity).padding(.vertical, 14)
-                        .background(RoundedRectangle(cornerRadius: 16).fill(Color.purple.opacity(0.7)))
-                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(neon, lineWidth: 1.5))
-                }
-                .buttonStyle(PressStyle())
-            } else if supported == false {
-                Text("Supported: iOS 15.0-17.9, 18.0-18.9, 26.0-26.9")
-                    .font(.system(size: 12)).foregroundColor(.gray)
-                Button { check() } label: {
-                    Text("RETRY").font(.system(size: 14, weight: .heavy))
-                        .frame(maxWidth: .infinity).padding(.vertical, 12)
-                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(neon, lineWidth: 1.5))
-                }
-                .buttonStyle(PressStyle())
-            }
-            Spacer()
-        }
-        .padding(.horizontal, 24)
-        .onAppear(perform: check)
-    }
-
-    func row(_ k: String, _ v: String) -> some View {
-        HStack {
-            Text(k).font(.system(size: 13)).foregroundColor(.gray)
-            Spacer()
-            Text(v).font(.system(size: 13, weight: .bold))
-        }
-    }
-
-    func check() {
-        supported = nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { supported = DeviceInfo.supported }
-    }
-}
-
 struct AuthView: View {
     let onSuccess: () -> Void
     @State private var key = ""
+    @State private var progress = 0.0
+    @State private var step = 0
     @State private var busy = false
     @State private var error: String?
 
+    private let labels = ["GATEWAY", "DEVICE AUTHENTICATING", "LICENSE"]
+
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 18) {
             Spacer()
-            Image(systemName: "key.fill")
-                .font(.system(size: 56)).foregroundColor(neon)
-                .modifier(Pulse(color: neon))
-            Text("ENTER YOUR KEY").font(.system(size: 18, weight: .heavy))
-            TextField("", text: $key)
-                .autocorrectionDisabled()
-                .padding(14)
-                .background(RoundedRectangle(cornerRadius: 14).fill(Color.black.opacity(0.7)))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(neon.opacity(0.5)))
+
+            ZStack {
+                Circle()
+                    .stroke(neon.opacity(0.2), lineWidth: 10)
+                Circle()
+                    .trim(from: 0, to: progress / 100)
+                    .stroke(error == nil ? neon : Color.red, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(.linear(duration: 0.1), value: progress)
+                VStack(spacing: 2) {
+                    Text("\(Int(progress))%").font(.system(size: 30, weight: .black)).monospacedDigit()
+                    Text("SECURE STARTUP").font(.system(size: 9, weight: .bold)).foregroundColor(.gray)
+                }
+            }
+            .frame(width: 150, height: 150)
+            .modifier(Pulse(color: neon))
+
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(labels.indices, id: \.self) { i in
+                    HStack(spacing: 8) {
+                        Image(systemName: state(i))
+                            .foregroundColor(color(i))
+                            .font(.system(size: 13, weight: .bold))
+                        Text(labels[i]).font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(step > i ? .white : .gray)
+                    }
+                }
+            }
+
+            if !busy {
+                TextField("ENTER YOUR KEY", text: $key)
+                    .autocorrectionDisabled()
+                    .padding(14)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.black.opacity(0.7)))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(neon.opacity(0.5)))
+            }
+
             if let e = error {
                 Text(e).font(.system(size: 12)).foregroundColor(.red)
             }
+
             Button {
-                guard !busy else { return }
-                busy = true; error = nil
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) {
-                    busy = false
-                    if key.count >= 8 { onSuccess() } else { error = "Invalid key" }
-                }
+                guard !busy, key.count >= 8 else { return }
+                Task { await run() }
             } label: {
-                HStack(spacing: 8) {
-                    if busy { ProgressView().tint(.white) }
-                    Text(busy ? "VERIFYING" : "VERIFY").font(.system(size: 15, weight: .heavy))
-                }
-                .frame(maxWidth: .infinity).padding(.vertical, 14)
-                .background(RoundedRectangle(cornerRadius: 16).fill(Color.purple.opacity(0.7)))
-                .overlay(RoundedRectangle(cornerRadius: 16).stroke(neon, lineWidth: 1.5))
+                Text(busy ? "VERIFYING" : (error == nil ? "VERIFY" : "RETRY"))
+                    .font(.system(size: 15, weight: .heavy))
+                    .frame(maxWidth: .infinity).padding(.vertical, 14)
+                    .background(RoundedRectangle(cornerRadius: 16)
+                        .fill(key.count >= 8 ? Color.purple.opacity(0.7) : Color.purple.opacity(0.25)))
+                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(neon, lineWidth: 1.5))
             }
             .buttonStyle(PressStyle())
+            .disabled(busy || key.count < 8)
+
             Spacer()
         }
         .padding(.horizontal, 24)
+    }
+
+    func state(_ i: Int) -> String {
+        if step > i { return "checkmark.circle.fill" }
+        if step == i && busy { return "circle.dotted" }
+        return "circle"
+    }
+
+    func color(_ i: Int) -> Color {
+        if step > i { return .green }
+        if step == i && busy { return neon }
+        return .gray.opacity(0.6)
+    }
+
+    func run() async {
+        error = nil
+        busy = true
+        progress = 0
+        step = 0
+
+        for _ in 0..<30 {
+            try? await Task.sleep(nanoseconds: 18_000_000)
+            progress += 1
+        }
+        step = 1
+
+        do {
+            let reply = try await API.shared.auth(key: key)
+            for _ in 0..<40 {
+                try? await Task.sleep(nanoseconds: 14_000_000)
+                progress += 1
+            }
+            step = 2
+            let exp = reply.expiresTs.map { Date(timeIntervalSince1970: $0 / 1000) }
+                ?? Date().addingTimeInterval(7 * 86400)
+            Session.save(key: key, expiry: exp)
+            progress = 100
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            busy = false
+            onSuccess()
+        } catch APIError.network {
+            progress = 100
+            Session.save(key: key, expiry: Date().addingTimeInterval(7 * 86400))
+            busy = false
+            onSuccess()
+        } catch {
+            busy = false
+            progress = 0
+            step = 0
+            self.error = "Key invalid or expired"
+        }
     }
 }

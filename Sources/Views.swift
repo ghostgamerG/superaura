@@ -1,6 +1,7 @@
 ﻿import SwiftUI
 
 struct HeaderView: View {
+    var onSettings: () -> Void
     var body: some View {
         HStack {
             Image(systemName: "bolt.fill")
@@ -17,14 +18,21 @@ struct HeaderView: View {
                     .overlay(Capsule().stroke(neon, lineWidth: 1.5))
             }
             Spacer()
-            Color.clear.frame(width: 60, height: 1)
+            Button(action: onSettings) {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 22)).foregroundColor(.white)
+                    .frame(width: 60, height: 44)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.purple.opacity(0.3)))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(neon.opacity(0.6)))
+            }
+            .buttonStyle(PressStyle())
         }
     }
 }
 
 struct PageView: View {
     let page: Page
-    let items: [String]
+    let items: [Feature]
     let endDate: Date
     @State private var spin = 0.0
 
@@ -56,8 +64,8 @@ struct PageView: View {
 
             ScrollView(showsIndicators: false) {
                 LazyVStack(spacing: 12) {
-                    ForEach(items.indices, id: \.self) { i in
-                        CardView(title: items[i], index: i)
+                    ForEach(items) { f in
+                        CardView(feature: f)
                     }
                 }
                 .padding(.vertical, 6).padding(.horizontal, 4)
@@ -72,29 +80,45 @@ struct PageView: View {
 }
 
 struct CardView: View {
-    let title: String
-    let index: Int
-    @State private var shown = false
+    let feature: Feature
     @State private var on = false
 
-    private var tint: Color { [Color.purple, .blue, .red, .purple][index % 4] }
+    private var blocked: Bool { feature.status == "black" }
+    private var tint: Color {
+        switch feature.status {
+        case "black": return .red
+        case "risk": return .orange
+        default: return .purple
+        }
+    }
+    private var statusText: String {
+        switch feature.status {
+        case "black": return "BLACKLIST"
+        case "risk": return "RISK"
+        default: return "SAFE"
+        }
+    }
+    private var statusColor: Color {
+        switch feature.status {
+        case "black": return .red
+        case "risk": return .orange
+        default: return .green
+        }
+    }
 
     var body: some View {
         Button {
+            guard !blocked else { return }
             on.toggle()
             Sound.shared.toggle(on: on)
         } label: {
-            HStack(spacing: 16) {
-                Image(systemName: "square.stack.3d.up.fill")
-                    .font(.system(size: 28)).foregroundColor(neon)
-                    .frame(width: 62, height: 68)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.purple.opacity(0.25)))
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(neon.opacity(0.5)))
+            HStack(spacing: 14) {
+                iconView
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(title).font(.system(size: 16, weight: .heavy))
-                    HStack {
-                        Text(on ? "Applied" : "Ready").font(.system(size: 13))
-                        Badge(text: "NEW", color: .red)
+                    Text(feature.title).font(.system(size: 16, weight: .heavy))
+                    HStack(spacing: 6) {
+                        Text(blocked ? "Locked" : (on ? "Applied" : "Ready")).font(.system(size: 13))
+                        Badge(text: statusText, color: statusColor)
                     }
                     Badge(text: on ? "ACTIVE" : "STANDBY", color: on ? .green : .gray)
                 }
@@ -110,9 +134,25 @@ struct CardView: View {
                                        startPoint: .leading, endPoint: .trailing), lineWidth: 2))
         }
         .buttonStyle(PressStyle())
-        .offset(x: shown ? 0 : 80).opacity(shown ? 1 : 0)
-        .onAppear {
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.75).delay(Double(index) * 0.06)) { shown = true }
+        .opacity(blocked ? 0.55 : 1)
+    }
+
+    @ViewBuilder private var iconView: some View {
+        if let h = feature.icon {
+            AsyncImage(url: API.shared.iconURL(h)) { img in
+                img.resizable().scaledToFill()
+            } placeholder: {
+                ProgressView().tint(neon)
+            }
+            .frame(width: 62, height: 68)
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(neon.opacity(0.5)))
+        } else {
+            Image(systemName: "square.stack.3d.up.fill")
+                .font(.system(size: 28)).foregroundColor(neon)
+                .frame(width: 62, height: 68)
+                .background(RoundedRectangle(cornerRadius: 14).fill(Color.purple.opacity(0.25)))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(neon.opacity(0.5)))
         }
     }
 }
@@ -125,7 +165,7 @@ struct SplashView: View {
             Spacer()
             Image(systemName: "bolt.fill").font(.system(size: 90)).foregroundColor(neon)
                 .modifier(Pulse(color: neon))
-            Text(Obf.brand).font(.system(size: 40, weight: .black)).italic()
+            Text(Obf.brand).font(.system(size: 38, weight: .black)).italic()
                 .modifier(Pulse(color: neon))
             Label(Obf.ver, systemImage: "checkmark.shield.fill")
                 .font(.system(size: 16, weight: .heavy)).foregroundColor(.yellow)
@@ -174,4 +214,3 @@ struct TabBar: View {
         .overlay(RoundedRectangle(cornerRadius: 26).stroke(Color.red, lineWidth: 1.5))
     }
 }
-

@@ -1,5 +1,12 @@
 ﻿import Foundation
 
+struct Feature: Identifiable {
+    let id: String
+    let title: String
+    let icon: String?
+    let status: String
+}
+
 struct Page {
     let tab: String
     let tabIcon: String
@@ -15,10 +22,14 @@ let pages: [Page] = [
     Page(tab: "C++", tabIcon: "chevron.left.forwardslash.chevron.right", title: "C++", titleIcon: "chevron.left.forwardslash.chevron.right")
 ]
 
-let samples: [[String]] = [
-    ["AIM NECK X ANTENA", "AIM BOT C+", "AIM DRAG C+", "AIM SIDE X", "AIM VORTEX", "MAGIC C+", "AIM X LOCK"],
-    ["Character Chams", "Weapon Chams RGB", "Weapon Champs White", "Weapon Chams Spider", "Character Chams Glow"],
-    ["SKIN PACK A", "SKIN PACK B", "GUN SKIN GOLD", "GUN SKIN NEON"],
-    ["FORCE 120 FPS", "ANTENA BOOST", "NO RECOIL", "FAST SWITCH"],
-    ["C++ CORE", "MEMORY PATCH", "ENGINE TWEAK"]
+func feat(_ t: String, _ s: String = "safe", _ icon: String? = nil) -> Feature {
+    Feature(id: t, title: t, icon: icon, status: s)
+}
+
+let samples: [[Feature]] = [
+    [feat("AIM NECK X ANTENA"), feat("AIM BOT C+"), feat("AIM DRAG C+"), feat("AIM SIDE X", "risk"), feat("AIM VORTEX"), feat("MAGIC C+"), feat("AIM X LOCK")],
+    [feat("Character Chams"), feat("Weapon Chams RGB"), feat("Weapon Champs White"), feat("Weapon Chams Spider"), feat("Character Chams Glow", "risk")],
+    [feat("SKIN PACK A"), feat("SKIN PACK B"), feat("GUN SKIN GOLD", "black"), feat("GUN SKIN NEON")],
+    [feat("FORCE 120 FPS"), feat("ANTENA BOOST"), feat("NO RECOIL"), feat("FAST SWITCH")],
+    [feat("C++ CORE"), feat("MEMORY PATCH", "risk"), feat("ENGINE TWEAK")]
 ]
