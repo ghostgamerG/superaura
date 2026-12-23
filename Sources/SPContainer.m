@@ -17,7 +17,7 @@ extern xpc_connection_t xpc_connection_create_mach_service(const char *name, dis
     __block NSString *err = nil;
     dispatch_semaphore_t sem = dispatch_semaphore_create(0);
 
-    xpc_connection_t conn = xpc_connection_create_mach_service("com.apple.mobile.house_arrest", NULL, 0);
+    xpc_connection_t conn = xpc_connection_create_mach_service("com.apple.mobile.house_arrest", NULL, 1);
     xpc_connection_set_event_handler(conn, ^(xpc_object_t e) {});
     xpc_connection_resume(conn);
 
@@ -63,5 +63,6 @@ extern xpc_connection_t xpc_connection_create_mach_service(const char *name, dis
 }
 
 @end
+
 
 
