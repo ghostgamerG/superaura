@@ -8,9 +8,9 @@ struct HeaderView: View {
                 .rotationEffect(.degrees(30)).modifier(Pulse(color: neon)).frame(width: 60)
             Spacer()
             VStack(spacing: 6) {
-                (Text("SUPER ").foregroundColor(.white) + Text("AURA").foregroundColor(neon))
+                Text(Obf.brand).foregroundColor(neon)
                     .font(.system(size: 26, weight: .black)).italic()
-                Label("VERIFIED V1.0", systemImage: "checkmark.shield.fill")
+                Label(Obf.ver, systemImage: "checkmark.shield.fill")
                     .font(.system(size: 13, weight: .bold))
                     .padding(.horizontal, 14).padding(.vertical, 6)
                     .background(Capsule().fill(Color.purple.opacity(0.35)))
@@ -125,9 +125,9 @@ struct SplashView: View {
             Spacer()
             Image(systemName: "bolt.fill").font(.system(size: 90)).foregroundColor(neon)
                 .modifier(Pulse(color: neon))
-            Text("SUPER AURA").font(.system(size: 40, weight: .black)).italic()
+            Text(Obf.brand).font(.system(size: 40, weight: .black)).italic()
                 .modifier(Pulse(color: neon))
-            Label("VERIFIED V1.0", systemImage: "checkmark.shield.fill")
+            Label(Obf.ver, systemImage: "checkmark.shield.fill")
                 .font(.system(size: 16, weight: .heavy)).foregroundColor(.yellow)
             Text("Unlock Your Power").font(.system(size: 13, weight: .semibold)).italic()
                 .padding(8).overlay(Capsule().stroke(neon.opacity(0.6)))
@@ -174,3 +174,4 @@ struct TabBar: View {
         .overlay(RoundedRectangle(cornerRadius: 26).stroke(Color.red, lineWidth: 1.5))
     }
 }
+

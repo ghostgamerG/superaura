@@ -6,13 +6,13 @@ final class Sound {
     private let engine = AVAudioEngine()
 
     var enabled: Bool {
-        get { UserDefaults.standard.object(forKey: "soundOn") as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: "soundOn") }
+        get { UserDefaults.standard.object(forKey: Obf.kSound) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: Obf.kSound) }
     }
 
     var game: String {
-        get { UserDefaults.standard.string(forKey: "game") ?? "th" }
-        set { UserDefaults.standard.set(newValue, forKey: "game") }
+        get { UserDefaults.standard.string(forKey: Obf.kGame) ?? "th" }
+        set { UserDefaults.standard.set(newValue, forKey: Obf.kGame) }
     }
 
     func toggle(on: Bool) {
@@ -54,3 +54,4 @@ final class Sound {
         } catch { }
     }
 }
+
