@@ -2,28 +2,26 @@
 import CryptoKit
 import UIKit
 
-struct Ctrl: Identifiable, Decodable {
+struct FeatureItem: Identifiable, Decodable {
     let id: String
     let title: String
     let tab: String
-    let statusText: String?
-    let statusColor: String?
-    let iconImageHash: String?
-    let files: Files?
-    let targets: Targets?
+    let status: String?
+    let blocked: Bool?
+    let fileId: String?
+    let sha256: String?
+    let iconHash: String?
+    let rel: String?
     let addOnly: Bool?
-
-    struct Files: Decodable { let standard: String?; let max: String? }
-    struct Tgt: Decodable { let relativePath: String?; let addOnly: Bool? }
-    struct Targets: Decodable { let standard: Tgt?; let max: Tgt? }
 }
 
 struct AppConfig: Decodable {
     let brand: String?
-    let tabLabels: [String: String]?
-    let controls: [Ctrl]?
-    let game: String?
-    let revision: Int?
+    let message: String?
+    let maintenance: Bool?
+    let supported: Bool?
+    let tabs: [String: String]?
+    let features: [FeatureItem]?
 }
 
 enum APIError: Error {
@@ -119,4 +117,3 @@ final class API {
         let _: [String: Any]? = try? await send(Obf.pLog, method: "POST", body: ["level": level, "message": msg])
     }
 }
-

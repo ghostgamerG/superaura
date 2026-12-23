@@ -89,12 +89,12 @@ struct RootView: View {
         do {
             let cfg = try await API.shared.config()
             let p = buildPages(cfg)
-            let names = cfg.tabLabels ?? [:]
+            let names = cfg.tabs ?? [:]
             let isMax = Sound.shared.game == "max"
             var g: [[Feature]] = p.map { _ in [] }
-            for c in cfg.controls ?? [] {
+            for c in cfg.features ?? [] {
                 let n = (names[c.tab] ?? c.tab).uppercased()
-                if let i = p.firstIndex(where: { $0.tab == n }) { g[i].append(mapCtrl(c, max: isMax)) }
+                if let i = p.firstIndex(where: { $0.tab == n }) { g[i].append(mapFeature(c)) }
             }
             await MainActor.run {
                 pages = p
@@ -108,3 +108,4 @@ struct RootView: View {
         }
     }
 }
+
