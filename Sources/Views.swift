@@ -16,8 +16,8 @@ struct HeaderView: View {
             Spacer()
             VStack(spacing: 6) {
                 Text(UI.shared.brand).foregroundColor(neon)
-                    .onLongPressGesture { onSettings() }
                     .font(.system(size: 26, weight: .black)).italic()
+                    .onLongPressGesture { onSettings() }
                 Label(Obf.ver, systemImage: "checkmark.shield.fill")
                     .font(.system(size: 13, weight: .bold))
                     .padding(.horizontal, 14).padding(.vertical, 6)
@@ -230,6 +230,7 @@ struct TabBar: View {
         .overlay(RoundedRectangle(cornerRadius: 26).stroke(Color.red, lineWidth: 1.5))
     }
 }
+
 
 
 
