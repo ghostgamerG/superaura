@@ -1,6 +1,6 @@
 ﻿import SwiftUI
 
-enum Stage { case splash, support, auth, panel }
+enum Stage { case splash, support, auth, game, panel }
 
 struct RootView: View {
     @State private var stage: Stage = .splash
@@ -29,9 +29,14 @@ struct RootView: View {
                     case .splash:
                         SplashView().transition(.opacity)
                     case .support:
-                        SupportView { withAnimation(.easeInOut(duration: 0.3)) { stage = Session.valid ? .panel : .auth } }
+                        SupportView { withAnimation(.easeInOut(duration: 0.3)) { stage = Session.valid ? .game : .auth } }
                     case .auth:
-                        AuthView { withAnimation(.easeInOut(duration: 0.3)) { stage = .panel } }
+                        AuthView { withAnimation(.easeInOut(duration: 0.3)) { stage = .game } }
+                    case .game:
+                        GameSelectView { g in
+                            Sound.shared.game = g
+                            withAnimation(.easeInOut(duration: 0.3)) { stage = .panel }
+                        }
                     case .panel:
                         panel
                     }
@@ -110,5 +115,6 @@ struct RootView: View {
         }
     }
 }
+
 
 
