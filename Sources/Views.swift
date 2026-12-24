@@ -1,15 +1,22 @@
 ﻿import SwiftUI
 
 struct HeaderView: View {
+    var onBack: () -> Void
     var onSettings: () -> Void
     var body: some View {
         HStack {
-            Image(systemName: "bolt.fill")
-                .font(.system(size: 44)).foregroundColor(neon)
-                .rotationEffect(.degrees(30)).modifier(Pulse(color: neon)).frame(width: 60)
+            Button(action: onBack) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 22, weight: .bold)).foregroundColor(.white)
+                    .frame(width: 60, height: 44)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.purple.opacity(0.3)))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(neon.opacity(0.6)))
+            }
+            .buttonStyle(PressStyle())
             Spacer()
             VStack(spacing: 6) {
-                Text(Obf.brand).foregroundColor(neon)
+                Text(UI.shared.brand).foregroundColor(neon)
+                    .onLongPressGesture { onSettings() }
                     .font(.system(size: 26, weight: .black)).italic()
                 Label(Obf.ver, systemImage: "checkmark.shield.fill")
                     .font(.system(size: 13, weight: .bold))
@@ -18,14 +25,9 @@ struct HeaderView: View {
                     .overlay(Capsule().stroke(neon, lineWidth: 1.5))
             }
             Spacer()
-            Button(action: onSettings) {
-                Image(systemName: "gearshape.fill")
-                    .font(.system(size: 22)).foregroundColor(.white)
-                    .frame(width: 60, height: 44)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.purple.opacity(0.3)))
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(neon.opacity(0.6)))
-            }
-            .buttonStyle(PressStyle())
+            Image(systemName: "bolt.fill")
+                .font(.system(size: 34)).foregroundColor(neon)
+                .rotationEffect(.degrees(30)).modifier(Pulse(color: neon)).frame(width: 60)
         }
     }
 }
@@ -94,9 +96,9 @@ struct CardView: View {
     }
     private var statusText: String {
         switch feature.status {
-        case "black": return "BLACKLIST"
-        case "risk": return "RISK"
-        default: return "SAFE"
+        case "black": return UI.shared.black
+        case "risk": return UI.shared.risk
+        default: return UI.shared.safe
         }
     }
     private var statusColor: Color {
@@ -114,10 +116,11 @@ struct CardView: View {
             on = next
             err = nil
             Sound.shared.toggle(on: next)
+            if next { Applied.add(feature.id) } else { Applied.remove(feature.id) }
             if next {
                 Task {
                     do { try await Patch.apply(feature) }
-                    catch { on = false; err = String("\(error)".prefix(26)); await API.shared.clientLog("PATCH", "\(error)") }
+                    catch { on = false; Applied.remove(feature.id); err = String("\(error)".prefix(26)); await API.shared.clientLog("PATCH", "\(error)") }
                 }
             } else {
                 Patch.restore(feature)
@@ -128,10 +131,10 @@ struct CardView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(feature.title).font(.system(size: 16, weight: .heavy))
                     HStack(spacing: 6) {
-                        Text(blocked ? "Locked" : (on ? "Applied" : "Ready")).font(.system(size: 13))
+                        Text(blocked ? UI.shared.locked : (on ? UI.shared.applied : UI.shared.ready)).font(.system(size: 13))
                         Badge(text: statusText, color: statusColor)
                     }
-                    Badge(text: err ?? (on ? "ACTIVE" : "STANDBY"), color: err != nil ? .red : (on ? .green : .gray))
+                    Badge(text: err ?? (on ? UI.shared.applied.uppercased() : UI.shared.standby), color: err != nil ? .red : (on ? .green : .gray))
                 }
                 Spacer()
                 Circle().fill(on ? Color.green : Color.white.opacity(0.2)).frame(width: 16, height: 16)
@@ -145,6 +148,7 @@ struct CardView: View {
                                        startPoint: .leading, endPoint: .trailing), lineWidth: 2))
         }
         .buttonStyle(PressStyle())
+        .onAppear { on = Applied.has(feature.id) }
         .opacity(blocked ? 0.55 : 1)
     }
 
@@ -176,11 +180,11 @@ struct SplashView: View {
             Spacer()
             Image(systemName: "bolt.fill").font(.system(size: 90)).foregroundColor(neon)
                 .modifier(Pulse(color: neon))
-            Text(Obf.brand).font(.system(size: 38, weight: .black)).italic()
+            Text(UI.shared.brand).font(.system(size: 38, weight: .black)).italic()
                 .modifier(Pulse(color: neon))
             Label(Obf.ver, systemImage: "checkmark.shield.fill")
                 .font(.system(size: 16, weight: .heavy)).foregroundColor(.yellow)
-            Text("Unlock Your Power").font(.system(size: 13, weight: .semibold)).italic()
+            Text(UI.shared.tagline).font(.system(size: 13, weight: .semibold)).italic()
                 .padding(8).overlay(Capsule().stroke(neon.opacity(0.6)))
             Spacer()
         }
@@ -226,6 +230,7 @@ struct TabBar: View {
         .overlay(RoundedRectangle(cornerRadius: 26).stroke(Color.red, lineWidth: 1.5))
     }
 }
+
 
 
 

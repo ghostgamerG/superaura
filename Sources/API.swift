@@ -20,6 +20,18 @@ struct AppConfig: Decodable {
     let message: String?
     let maintenance: Bool?
     let supported: Bool?
+    let tBrand: String?
+    let tTagline: String?
+    let tChoose: String?
+    let tChooseSub: String?
+    let tFooter: String?
+    let lSafe: String?
+    let lRisk: String?
+    let lBlack: String?
+    let lReady: String?
+    let lApplied: String?
+    let lStandby: String?
+    let lLocked: String?
     let tabs: [String: String]?
     let features: [FeatureItem]?
 }
@@ -119,4 +131,5 @@ final class API {
         let _: Ack? = try? await send(Obf.pLog, method: "POST", body: ["level": level, "message": msg])
     }
 }
+
 

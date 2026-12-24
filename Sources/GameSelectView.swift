@@ -16,17 +16,17 @@ struct GameSelectView: View {
                     .shadow(color: Color(red: 0.56, green: 0, blue: 1).opacity(0.9), radius: 22)
                 (Text("SUPER").foregroundColor(.white) + Text(" PROXY").foregroundColor(Color(red: 0.61, green: 0, blue: 1)))
                     .font(.system(size: 34, weight: .black)).italic()
-                Text("PLAY • ENJOY • DOMINATE")
+                Text(UI.shared.tagline)
                     .font(.system(size: 10, weight: .bold)).tracking(5)
                     .foregroundColor(Color(red: 0.78, green: 0.72, blue: 0.91))
 
                 VStack(spacing: 8) {
                     HStack(spacing: 6) {
                         Image(systemName: "gamecontroller.fill").foregroundColor(neon)
-                        Text("CHOOSE YOUR").font(.system(size: 22, weight: .black)).italic()
+                        Text(UI.shared.choose).font(.system(size: 22, weight: .black)).italic()
                         Text("GAME").font(.system(size: 22, weight: .black)).italic().foregroundColor(neon)
                     }
-                    Text("Select your Free Fire version to continue")
+                    Text(UI.shared.chooseSub)
                         .font(.system(size: 12)).foregroundColor(.gray)
                 }
                 .padding(.top, 26)
@@ -37,7 +37,7 @@ struct GameSelectView: View {
                 Spacer()
                 HStack(spacing: 10) {
                     Rectangle().fill(neon).frame(width: 40, height: 2)
-                    Text("BE THE LAST SURVIVOR")
+                    Text(UI.shared.footer)
                         .font(.system(size: 10, weight: .bold)).tracking(4)
                         .foregroundColor(Color(red: 0.74, green: 0.4, blue: 1))
                     Rectangle().fill(neon).frame(width: 40, height: 2)
@@ -56,7 +56,7 @@ struct GameSelectView: View {
                 ZStack {
                     Circle().fill((purple ? Color(red: 0.4, green: 0, blue: 1) : Color(red: 0.64, green: 0.42, blue: 0)).opacity(0.55))
                         .frame(width: 78, height: 78).blur(radius: 8)
-                    Image(purple ? "ffnormal" : "ffmax").resizable().scaledToFit().frame(width: 76, height: 90)
+                    Image(purple ? "ffnormal" : "ffmax").resizable().scaledToFill().frame(width: 76, height: 90).clipShape(RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(neon.opacity(0.7), lineWidth: 1.5))
                 }
                 .frame(width: 86)
                 VStack(spacing: 2) {
@@ -77,10 +77,11 @@ struct GameSelectView: View {
                 startPoint: .leading, endPoint: .trailing))
             .clipShape(RoundedRectangle(cornerRadius: 26))
             .overlay(RoundedRectangle(cornerRadius: 26)
-                .stroke(purple ? Color(red: 0.59, green: 0, blue: 1) : Color(red: 1, green: 0.74, blue: 0.08), lineWidth: 2))
-            .shadow(color: (purple ? neon : Color.orange).opacity(0.5), radius: 10)
+                .stroke(purple ? neon : Color(red: 1, green: 0.74, blue: 0.08), lineWidth: 2.5))
+            .shadow(color: (purple ? neon : Color.orange).opacity(0.75), radius: 16)
         }
         .buttonStyle(PressStyle())
     }
 }
+
 

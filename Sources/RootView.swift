@@ -24,7 +24,7 @@ struct RootView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 10) {
-                if stage == .panel { HeaderView { showSettings = true } }
+                if stage == .panel { HeaderView(onBack: { withAnimation(.easeInOut(duration: 0.3)) { stage = .game } }, onSettings: { showSettings = true }) }
                 ZStack {
                     switch stage {
                     case .splash:
@@ -98,6 +98,7 @@ struct RootView: View {
             }
             await API.shared.clientLog("CFGOK", "\(p.count)")
             await MainActor.run {
+                UI.shared.load(cfg)
                 pageList = p
                 groups = g
                 if selected >= p.count { selected = 0 }
@@ -110,6 +111,7 @@ struct RootView: View {
         }
     }
 }
+
 
 
 
