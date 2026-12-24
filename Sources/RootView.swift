@@ -44,7 +44,7 @@ struct RootView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if stage == .panel && !pageList.isEmpty {
-                    TabBar(pageList: pageList, selected: $selected, splash: splashBinding)
+                    TabBar(pages: pageList, selected: $selected, splash: splashBinding)
                 }
             }
             .padding(.horizontal, 14)
@@ -110,6 +110,7 @@ struct RootView: View {
         }
     }
 }
+
 
 
 
