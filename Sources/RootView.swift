@@ -9,6 +9,7 @@ struct RootView: View {
     @State private var showSettings = false
     @State private var groups: [[Feature]] = []
     @State private var err: String?
+    @State private var pageList: [Page] = []
     @State private var loaded = false
 
     private var splashBinding: Binding<Bool> {
@@ -42,20 +43,14 @@ struct RootView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if stage == .panel && !pages.isEmpty {
-                    TabBar(selected: $selected, splash: splashBinding)
+                if stage == .panel && !pageList.isEmpty {
+                    TabBar(pageList: pageList, selected: $selected, splash: splashBinding)
                 }
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 4)
         }
-        .overlay(
-            RoundedRectangle(cornerRadius: 44)
-                .stroke(Color.red, lineWidth: 3)
-                .modifier(Pulse(color: .red))
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-        )
+
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showSettings) { SettingsView() }
         .onAppear {
@@ -66,7 +61,7 @@ struct RootView: View {
     }
 
     @ViewBuilder private var panel: some View {
-        if pages.isEmpty {
+        if pageList.isEmpty {
             VStack(spacing: 12) {
                 if err == nil { ProgressView().tint(neon) }
                 Text(err ?? "LOADING CONTROLS").font(.system(size: 13, weight: .bold)).foregroundColor(.gray)
@@ -81,7 +76,7 @@ struct RootView: View {
             }
             .onAppear { if !loaded { loaded = true; Task { await load() } } }
         } else {
-            PageView(page: pages[min(selected, pages.count - 1)],
+            PageView(page: pageList[min(selected, pageList.count - 1)],
                      items: groups[min(selected, groups.count - 1)],
                      endDate: endDate)
                 .id(selected)
@@ -103,7 +98,7 @@ struct RootView: View {
             }
             await API.shared.clientLog("CFGOK", "\(p.count)")
             await MainActor.run {
-                pages = p
+                pageList = p
                 groups = g
                 if selected >= p.count { selected = 0 }
                 if let s = Session.expiry { endDate = s }
@@ -115,6 +110,7 @@ struct RootView: View {
         }
     }
 }
+
 
 
 

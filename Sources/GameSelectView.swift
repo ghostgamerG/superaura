@@ -56,8 +56,7 @@ struct GameSelectView: View {
                 ZStack {
                     Circle().fill((purple ? Color(red: 0.4, green: 0, blue: 1) : Color(red: 0.64, green: 0.42, blue: 0)).opacity(0.55))
                         .frame(width: 78, height: 78).blur(radius: 8)
-                    Image(systemName: "figure.arms.open").font(.system(size: 40))
-                        .foregroundColor(purple ? .white : Color(red: 1, green: 0.8, blue: 0.2))
+                    Image(purple ? "ffnormal" : "ffmax").resizable().scaledToFit().frame(width: 76, height: 90)
                 }
                 .frame(width: 86)
                 VStack(spacing: 2) {
@@ -84,3 +83,4 @@ struct GameSelectView: View {
         .buttonStyle(PressStyle())
     }
 }
+

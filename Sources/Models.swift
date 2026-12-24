@@ -49,3 +49,4 @@ func mapFeature(_ f: FeatureItem) -> Feature {
     return Feature(id: f.id, title: f.title, icon: f.iconHash, status: st,
                    fileId: f.fileId, rel: f.rel ?? relA, addOnly: f.addOnly)
 }
+
