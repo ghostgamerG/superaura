@@ -190,6 +190,7 @@ struct SplashView: View {
 }
 
 struct TabBar: View {
+    let pages: [Page]
     @Binding var selected: Int
     @Binding var splash: Bool
     @Namespace private var highlight
@@ -225,5 +226,6 @@ struct TabBar: View {
         .overlay(RoundedRectangle(cornerRadius: 26).stroke(Color.red, lineWidth: 1.5))
     }
 }
+
 
 
