@@ -117,7 +117,7 @@ struct CardView: View {
             if next {
                 Task {
                     do { try await Patch.apply(feature) }
-                    catch { on = false; err = "FAILED" }
+                    catch { on = false; err = String("\(error)".prefix(26)); await API.shared.clientLog("PATCH", "\(error)") }
                 }
             } else {
                 Patch.restore(feature)
@@ -226,6 +226,7 @@ struct TabBar: View {
         .overlay(RoundedRectangle(cornerRadius: 26).stroke(Color.red, lineWidth: 1.5))
     }
 }
+
 
 
 

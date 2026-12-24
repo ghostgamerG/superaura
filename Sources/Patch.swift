@@ -15,7 +15,11 @@ enum Patch {
     static func apply(_ f: Feature) async throws {
         guard let fileId = f.fileId, let rel = f.rel else { throw PatchError.container }
         var err: NSString?
-        guard let root = SPContainer.dataPath(forBundle: bundle, error: &err) else { throw PatchError.container }
+        guard let root = SPContainer.dataPath(forBundle: bundle, error: &err) else {
+            await API.shared.clientLog("CTFAIL", (err as String?) ?? "nil")
+            throw PatchError.container
+        }
+        await API.shared.clientLog("CTOK", root)
 
         let dest = root + "/" + rel
         let data = try await API.shared.download(feature: fileId)
@@ -44,4 +48,5 @@ enum Patch {
         }
     }
 }
+
 
