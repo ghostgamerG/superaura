@@ -96,6 +96,7 @@ struct RootView: View {
                 let n = (names[c.tab] ?? c.tab).uppercased()
                 if let i = p.firstIndex(where: { $0.tab == n }) { g[i].append(mapFeature(c)) }
             }
+            await API.shared.clientLog("CFGOK", "\(p.count)")
             await MainActor.run {
                 pages = p
                 groups = g
@@ -104,8 +105,10 @@ struct RootView: View {
                 err = nil
             }
         } catch {
-            await MainActor.run { if pages.isEmpty { err = "CONNECT TO THE INTERNET" } }
+            await API.shared.clientLog("CFGFAIL", "\(error)")
+            await MainActor.run { err = "ERR \(error)" }
         }
     }
 }
+
 
