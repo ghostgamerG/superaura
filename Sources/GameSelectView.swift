@@ -1,4 +1,4 @@
-﻿import SwiftUI
+import SwiftUI
 
 struct GameSelectView: View {
     let onPick: (String) -> Void
@@ -56,7 +56,7 @@ struct GameSelectView: View {
                 ZStack {
                     Circle().fill((purple ? Color(red: 0.4, green: 0, blue: 1) : Color(red: 0.64, green: 0.42, blue: 0)).opacity(0.55))
                         .frame(width: 78, height: 78).blur(radius: 8)
-                    Image(purple ? "ffnormal" : "ffmax").resizable().scaledToFill().frame(width: 76, height: 90).clipShape(RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(neon.opacity(0.7), lineWidth: 1.5))
+                    Image(purple ? "ffnormal" : "ffmax").resizable().scaledToFill().frame(width: 76, height: 90).clipShape(RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(neon.opacity(0.5), lineWidth: 1.5))
                 }
                 .frame(width: 86)
                 VStack(spacing: 2) {
@@ -75,10 +75,11 @@ struct GameSelectView: View {
                 ? [Color(red: 0.15, green: 0, blue: 0.32), Color(red: 0.03, green: 0, blue: 0.08)]
                 : [Color(red: 0.24, green: 0.14, blue: 0), Color(red: 0.03, green: 0, blue: 0.08)],
                 startPoint: .leading, endPoint: .trailing))
-            .clipShape(RoundedRectangle(cornerRadius: 26))
-            .overlay(RoundedRectangle(cornerRadius: 26)
-                .stroke(purple ? neon : Color(red: 1, green: 0.74, blue: 0.08), lineWidth: 2.5))
-            .shadow(color: (purple ? neon : Color.orange).opacity(0.75), radius: 16)
+            .clipShape(RoundedRectangle(cornerRadius: 24))
+            .overlay(RoundedRectangle(cornerRadius: 24)
+                .stroke(LinearGradient(colors: [.orange, .red, purple ? neon : Color(red: 1, green: 0.74, blue: 0.08)],
+                                       startPoint: .leading, endPoint: .trailing), lineWidth: 2))
+            .shadow(color: (purple ? neon : Color.orange).opacity(0.6), radius: 14)
         }
         .buttonStyle(PressStyle())
     }
