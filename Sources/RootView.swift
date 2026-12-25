@@ -91,7 +91,7 @@ struct RootView: View {
             let cfg = try await API.shared.config()
             let p = buildPages(cfg)
             let names = cfg.tabs ?? [:]
-            let isMax = Sound.shared.game == "max"
+            _ = Sound.shared.game == "max"
             var g: [[Feature]] = p.map { _ in [] }
             for c in cfg.features ?? [] {
                 let n = (names[c.tab] ?? c.tab).uppercased()
