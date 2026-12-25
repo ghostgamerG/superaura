@@ -1,4 +1,4 @@
-﻿import SwiftUI
+import SwiftUI
 
 struct AuthView: View {
     let onSuccess: () -> Void
@@ -45,9 +45,9 @@ struct AuthView: View {
             if !busy {
                 TextField("ENTER YOUR KEY", text: $key)
                     .autocorrectionDisabled()
-                    .padding(14)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.black.opacity(0.7)))
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(neon.opacity(0.5)))
+                    .padding(16)
+                    .background(RoundedRectangle(cornerRadius: 18).fill(Color.black.opacity(0.7)))
+                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(neon.opacity(0.35), lineWidth: 1))
             }
 
             if let e = error {
@@ -60,10 +60,12 @@ struct AuthView: View {
             } label: {
                 Text(busy ? "VERIFYING" : (error == nil ? "VERIFY" : "RETRY"))
                     .font(.system(size: 15, weight: .heavy))
-                    .frame(maxWidth: .infinity).padding(.vertical, 14)
-                    .background(RoundedRectangle(cornerRadius: 16)
+                    .frame(maxWidth: .infinity).padding(.vertical, 16)
+                    .background(RoundedRectangle(cornerRadius: 24)
                         .fill(key.count >= 8 ? Color.purple.opacity(0.7) : Color.purple.opacity(0.25)))
-                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(neon, lineWidth: 1.5))
+                    .overlay(RoundedRectangle(cornerRadius: 24)
+                        .stroke(LinearGradient(colors: [.orange, .red, neon], startPoint: .leading, endPoint: .trailing),
+                                lineWidth: 2))
             }
             .buttonStyle(PressStyle())
             .disabled(busy || key.count < 8)

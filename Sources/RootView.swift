@@ -1,4 +1,4 @@
-﻿import SwiftUI
+import SwiftUI
 
 enum Stage { case splash, support, auth, game, panel }
 
@@ -54,6 +54,7 @@ struct RootView: View {
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showSettings) { SettingsView() }
         .onAppear {
+            Task { await API.shared.clientLog("ENT", EntCheck.summary()) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
                 withAnimation(.easeInOut(duration: 0.4)) { stage = .support }
             }
