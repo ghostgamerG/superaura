@@ -4,7 +4,10 @@
 #import <errno.h>
 #import <string.h>
 #import <sys/stat.h>
+#import <sys/mount.h>
 #import <CoreFoundation/CoreFoundation.h>
+
+extern ssize_t fsgetpath(char *, size_t, fsid_t *, uint64_t);
 
 typedef void *(*cq_create)(void);
 typedef void (*cq_setclass)(void *, uint64_t);
@@ -13,12 +16,8 @@ typedef void (*cq_part)(void *, uint64_t);
 typedef void (*cq_flags)(void *, uint64_t);
 typedef void *(*cq_single)(void *);
 typedef void (*cq_free)(void *);
-typedef char *(*co_path)(void *);
-typedef char *(*co_token)(void *);
 typedef int64_t (*consume_t)(const char *);
 typedef int (*release_t)(int64_t);
-typedef void *(*arr_create)(void *, size_t);
-typedef void (*arr_append)(void *, void *);
 typedef void *(*str_create)(const char *);
 typedef void *(*sec_self)(void *);
 typedef void *(*sec_ent)(void *, CFStringRef, void *);
@@ -29,6 +28,15 @@ static int64_t gHandle = -1;
 @implementation SPContainer
 
 + (NSString *)lastDiag { return gDiag; }
+
++ (void)loadLS {
+    static BOOL done = NO;
+    if (done) return;
+    done = YES;
+    dlopen("/System/Library/Frameworks/MobileCoreServices.framework/MobileCoreServices", RTLD_NOW);
+    dlopen("/System/Library/PrivateFrameworks/MobileCoreServices.framework/MobileCoreServices", RTLD_NOW);
+    dlopen("/System/Library/Frameworks/CoreServices.framework/CoreServices", RTLD_NOW);
+}
 
 + (NSArray *)ownGroups {
     NSMutableArray *a = [NSMutableArray array];
@@ -59,16 +67,28 @@ static int64_t gHandle = -1;
     return a;
 }
 
-+ (NSString *)proxyPath:(NSString *)bundle {
++ (NSString *)proxyPath:(NSString *)bundle diag:(NSMutableString *)dg {
+    [self loadLS];
     NSString *r = nil;
     @try {
+        id pr = nil;
         Class proxy = NSClassFromString(@"LSApplicationProxy");
-        if (!proxy) return nil;
-        id pr = ((id (*)(id, SEL, id))objc_msgSend)((id)proxy, @selector(applicationProxyForIdentifier:), bundle);
-        if (!pr) return nil;
+        if (proxy) {
+            pr = ((id (*)(id, SEL, id))objc_msgSend)((id)proxy, @selector(applicationProxyForIdentifier:), bundle);
+        }
+        if (!pr) {
+            Class ws = NSClassFromString(@"LSApplicationWorkspace");
+            if (ws) {
+                id w = ((id (*)(id, SEL))objc_msgSend)((id)ws, @selector(defaultWorkspace));
+                if (w) pr = ((id (*)(id, SEL, id))objc_msgSend)(w, @selector(applicationProxyForIdentifier:), bundle);
+            }
+        }
+        if (!pr) { [dg appendString:@" ls=noproxy"]; return nil; }
         NSURL *u = ((id (*)(id, SEL))objc_msgSend)(pr, @selector(dataContainerURL));
         if ([u isKindOfClass:[NSURL class]]) r = u.path;
-    } @catch (NSException *e) { }
+    } @catch (NSException *e) {
+        [dg appendString:@" ls=ex"];
+    }
     return r;
 }
 
@@ -95,31 +115,30 @@ static int64_t gHandle = -1;
     [fm createDirectoryAtURL:c withIntermediateDirectories:NO attributes:nil error:NULL];
 }
 
-+ (NSString *)scanContainers:(NSString *)bundle diag:(NSMutableString *)dg {
-    NSFileManager *fm = [NSFileManager defaultManager];
-    NSArray *bases = @[@"/private/var/mobile/Containers/Data/Application",
-                       @"/private/var/containers/Data/Application"];
-    NSString *meta = @".com.apple.mobile_container_manager.metadata.plist";
-    for (NSString *base in bases) {
-        NSArray *dirs = [fm contentsOfDirectoryAtPath:base error:NULL];
-        if (!dirs) { [dg appendString:@" scan=DENY"]; continue; }
-        [dg appendFormat:@" scan=%lu", (unsigned long)dirs.count];
-        for (NSString *u in dirs) {
-            NSString *mp = [[base stringByAppendingPathComponent:u] stringByAppendingPathComponent:meta];
-            NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:mp];
-            if (!md) continue;
-            if ([md[@"MCMMetadataIdentifier"] isEqualToString:bundle]) {
-                return [base stringByAppendingPathComponent:u];
-            }
-        }
++ (NSArray *)inodeScan:(NSMutableString *)dg {
+    NSMutableArray *out = [NSMutableArray array];
+    const char *base = "/private/var/mobile/Containers/Data/Application";
+    struct statfs sfs;
+    if (statfs(base, &sfs) != 0) { [dg appendString:@" is=statfs"]; return out; }
+    uint64_t cap = 400000;
+    NSString *seed = [NSTemporaryDirectory() stringByAppendingPathComponent:@"sp_seed"];
+    [@"x" writeToFile:seed atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    struct stat st;
+    if (stat(seed.fileSystemRepresentation, &st) == 0 && st.st_ino > 0) cap = (uint64_t)st.st_ino + 20000;
+    size_t bl = strlen(base);
+    char buf[1024];
+    for (uint64_t ino = 1; ino <= cap && out.count < 600; ino++) {
+        ssize_t n = fsgetpath(buf, sizeof buf, &sfs.f_fsid, ino);
+        if (n <= 0) continue;
+        if (strncmp(buf, base, bl) != 0) continue;
+        if (strchr(buf + bl + 1, '/') != NULL) continue;
+        [out addObject:[NSString stringWithUTF8String:buf]];
     }
-    return nil;
+    [dg appendFormat:@" is=%lu", (unsigned long)out.count];
+    return out;
 }
 
 + (BOOL)worseQuery:(NSString *)target group:(NSString *)group diag:(NSMutableString *)dg {
-    struct stat st;
-    if (lstat(target.fileSystemRepresentation, &st) != 0) { [dg appendString:@" noexist"]; return NO; }
-
     NSFileManager *fm = [NSFileManager defaultManager];
     NSURL *root = [fm containerURLForSecurityApplicationGroupIdentifier:group];
     if (!root) { [dg appendString:@" grp=nourl"]; return NO; }
@@ -135,8 +154,9 @@ static int64_t gHandle = -1;
     cq_part setpart = (cq_part)dlsym(mgr, "container_query_operation_set_part");
     cq_single single = (cq_single)dlsym(mgr, "container_query_get_single_result");
     cq_free qfree = (cq_free)dlsym(mgr, "container_query_free");
-    co_token gettoken = (co_token)dlsym(mgr, "container_copy_sandbox_token");
     str_create screate = (str_create)dlsym(mgr, "xpc_string_create");
+    typedef char *(*tok_t)(void *);
+    tok_t gettoken = (tok_t)dlsym(mgr, "container_copy_sandbox_token");
     consume_t consume = (consume_t)dlsym(RTLD_DEFAULT, "sandbox_extension_consume");
     if (!create || !setclass || !setgroups || !setflags || !setpart || !single || !qfree || !gettoken || !screate || !consume) {
         dlclose(mgr);
@@ -155,8 +175,7 @@ static int64_t gHandle = -1;
 
     [fm removeItemAtPath:caches error:NULL];
     if (![fm createSymbolicLinkAtPath:caches withDestinationPath:target error:NULL]) {
-        qfree(q);
-        dlclose(mgr);
+        qfree(q); dlclose(mgr);
         [dg appendString:@" sym=0"];
         [self clean:group];
         return NO;
@@ -166,16 +185,14 @@ static int64_t gHandle = -1;
     void *res = single(q);
     int qe = errno;
     if (!res) {
-        qfree(q);
-        dlclose(mgr);
+        qfree(q); dlclose(mgr);
         [dg appendFormat:@" wq=-5/%d", qe];
         [self clean:group];
         return NO;
     }
     char *tok = gettoken(res);
     if (!tok) {
-        qfree(q);
-        dlclose(mgr);
+        qfree(q); dlclose(mgr);
         [dg appendString:@" tok=0"];
         [self clean:group];
         return NO;
@@ -183,11 +200,9 @@ static int64_t gHandle = -1;
     errno = 0;
     int64_t h = consume(tok);
     int ce = errno;
-    qfree(q);
-    dlclose(mgr);
+    qfree(q); dlclose(mgr);
     [self clean:group];
-    [dg appendFormat:@" wq=%lld/%d", h, ce];
-    if (h < 0) return NO;
+    if (h < 0) { [dg appendFormat:@" wq=%lld/%d", h, ce]; return NO; }
     if (gHandle >= 0) {
         release_t rel = (release_t)dlsym(RTLD_DEFAULT, "sandbox_extension_release");
         if (rel) rel(gHandle);
@@ -197,31 +212,48 @@ static int64_t gHandle = -1;
 }
 
 + (NSString *)dataPathForBundle:(NSString *)bundle error:(NSString **)error {
-    if (!bundle) { if (error) *error = @"container: nobundle"; return nil; }
+    if (!bundle) { if (error) *error = @"nobundle"; return nil; }
     NSMutableString *dg = [NSMutableString string];
     NSArray *groups = [self ownGroups];
     [dg appendFormat:@"grp=%lu", (unsigned long)groups.count];
     if (groups.count) [dg appendFormat:@" g1=%@", groups[0]];
 
-    NSString *ff = [self proxyPath:bundle];
+    NSString *ff = [self proxyPath:bundle diag:dg];
     [dg appendFormat:@" ff=%@", ff ? @"ok" : @"nil"];
 
     if (ff && groups.count) {
         for (NSString *g in groups) {
             if (![self worseQuery:ff group:g diag:dg]) continue;
             NSString *why = [self probe:ff];
-            [dg appendFormat:@" probe=%@", why ? why : @"W"];
-            if (!why) { gDiag = dg; NSLog(@"[SPC] %@", dg); return ff; }
+            if (!why) { gDiag = dg; return ff; }
+            [dg appendFormat:@" p=%@", why];
+        }
+        gDiag = dg;
+        return ff;
+    }
+
+    NSString *hit = nil;
+    if (groups.count) {
+        NSString *meta = @".com.apple.mobile_container_manager.metadata.plist";
+        NSArray *cands = [self inodeScan:dg];
+        for (NSString *c in cands) {
+            for (NSString *g in groups) {
+                if (![self worseQuery:c group:g diag:dg]) continue;
+                NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[c stringByAppendingPathComponent:meta]];
+                if (!md) continue;
+                if ([md[@"MCMMetadataIdentifier"] isEqualToString:bundle]) { hit = c; break; }
+            }
+            if (hit) break;
+        }
+        if (hit) {
+            [dg appendString:@" HIT"];
+            gDiag = dg;
+            return hit;
         }
     }
-    if (!ff) {
-        NSString *p = [self scanContainers:bundle diag:dg];
-        if (p) { ff = p; [dg appendString:@" scan=hit"]; }
-    }
     gDiag = dg;
-    NSLog(@"[SPC] %@ -> %@", bundle, dg);
-    if (!ff) { if (error) *error = [dg copy]; return nil; }
-    return ff;
+    if (!hit) { if (error) *error = [dg copy]; return nil; }
+    return hit;
 }
 
 @end
