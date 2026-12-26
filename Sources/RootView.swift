@@ -10,7 +10,7 @@ struct RootView: View {
     @State private var groups: [[Feature]] = []
     @State private var err: String?
     @State private var pageList: [Page] = []
-    @State private var loaded = false
+    @State private var loaded = false@@    @Environment(\.scenePhase) private var phase
 
     private var splashBinding: Binding<Bool> {
         Binding(get: { stage == .splash }, set: { if !$0 { stage = .panel } })
@@ -59,6 +59,9 @@ struct RootView: View {
             groups = []
             selected = 0
             withAnimation(.easeInOut(duration: 0.3)) { stage = .auth }
+        }
+        .onChange(of: phase) { p in
+            if p == .active, stage == .panel { Task { await load() } }
         }
         .onAppear {
             Task { await API.shared.clientLog("ENT", EntCheck.summary()) }
