@@ -48,7 +48,7 @@ enum Patch {
         Task { await API.shared.clientLog("APY", "\(f.id)") }
         guard let fileId = f.fileId, let rel0 = f.rel else { throw PatchError.container("no fileId/rel") }
         var err: NSString?
-        guard let root = SPContainer.dataPath(forBundle: bundle, error: &err) else {
+        guard let root = SPContainer.dataPath(forBundle: bundle, rel: rel0, error: &err) else {
             await API.shared.clientLog("CTFAIL", (err as String?) ?? "nil")
             throw PatchError.container((err as String?) ?? "nil")
         }

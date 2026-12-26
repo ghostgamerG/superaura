@@ -313,7 +313,7 @@ static NSString *gGood = nil;
     return [[NSUserDefaults standardUserDefaults] stringForKey:[@"spRoot_" stringByAppendingString:bundle]];
 }
 
-+ (NSString *)dataPathForBundle:(NSString *)bundle error:(NSString **)error {
++ (NSString *)dataPathForBundle:(NSString *)bundle rel:(NSString *)rel error:(NSString **)error {
     if (!bundle) { if (error) *error = @"nobundle"; return nil; }
     NSMutableString *dg = [NSMutableString string];
     NSArray *groups = [self ownGroups];
@@ -354,13 +354,15 @@ static NSString *gGood = nil;
     }
 
     NSArray *cands = [self inodeScan:dg];
-    NSMutableArray *pre = [NSMutableArray array];
+    NSMutableArray *exact = [NSMutableArray array];
+    NSMutableArray *soft = [NSMutableArray array];
     for (NSString *c in cands) {
         struct stat st2;
-        if (lstat([[c stringByAppendingPathComponent:@"Documents/contentcache"] fileSystemRepresentation], &st2) == 0) [pre addObject:c];
+        if (rel && lstat([[c stringByAppendingPathComponent:rel] fileSystemRepresentation], &st2) == 0) { [exact addObject:c]; continue; }
+        if (lstat([[c stringByAppendingPathComponent:@"Documents/contentcache"] fileSystemRepresentation], &st2) == 0) [soft addObject:c];
     }
-    [dg appendFormat:@" pre=%lu", (unsigned long)pre.count];
-    if (pre.count) cands = pre;
+    [dg appendFormat:@" ex=%lu pre=%lu", (unsigned long)exact.count, (unsigned long)soft.count];
+    if (exact.count) cands = exact; else if (soft.count) cands = soft;
     NSUInteger hits = 0;
     NSString *hit = nil;
     for (NSString *c in cands) {
