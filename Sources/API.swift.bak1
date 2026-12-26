@@ -1,0 +1,135 @@
+﻿import Foundation
+import CryptoKit
+import UIKit
+
+struct FeatureItem: Identifiable, Decodable {
+    let id: String
+    let title: String
+    let tab: String
+    let status: String?
+    let blocked: Bool?
+    let fileId: String?
+    let sha256: String?
+    let iconHash: String?
+    let rel: String?
+    let addOnly: Bool?
+}
+
+struct AppConfig: Decodable {
+    let brand: String?
+    let message: String?
+    let maintenance: Bool?
+    let supported: Bool?
+    let tBrand: String?
+    let tTagline: String?
+    let tChoose: String?
+    let tChooseSub: String?
+    let tFooter: String?
+    let lSafe: String?
+    let lRisk: String?
+    let lBlack: String?
+    let lReady: String?
+    let lApplied: String?
+    let lStandby: String?
+    let lLocked: String?
+    let tabs: [String: String]?
+    let features: [FeatureItem]?
+}
+
+struct Ack: Decodable {}
+
+enum APIError: Error {
+    case http(Int, String)
+    case network
+    case hashMismatch
+}
+
+final class API {
+    static let shared = API()
+
+    var userKey: String {
+        get { UserDefaults.standard.string(forKey: Obf.kUser) ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: Obf.kUser) }
+    }
+
+    var token: String {
+        get { UserDefaults.standard.string(forKey: Obf.kUser + "T") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: Obf.kUser + "T") }
+    }
+
+    var hwid: String {
+        if let v = UserDefaults.standard.string(forKey: Obf.kHwid) { return v }
+        let v = UIDevice.current.identifierForVendor?.uuidString ?? UUID().uuidString
+        UserDefaults.standard.set(v, forKey: Obf.kHwid)
+        return v
+    }
+
+    func url(_ path: String) -> URL {
+        URL(string: Obf.base + path) ?? URL(string: Obf.base)!
+    }
+
+    func iconURL(_ hash: String) -> URL { url(Obf.pArt + "/" + hash) }
+
+    private func request(_ path: String, method: String = "GET", body: [String: Any]? = nil) -> URLRequest {
+        var r = URLRequest(url: url(path))
+        r.httpMethod = method
+        r.setValue(Obf.hJSON, forHTTPHeaderField: Obf.hCT)
+        r.setValue(Obf.hBearer + (token.isEmpty ? userKey : token), forHTTPHeaderField: Obf.hAuth)
+        r.setValue(hwid, forHTTPHeaderField: Obf.hHwid)
+        r.setValue(UIDevice.current.systemVersion, forHTTPHeaderField: Obf.hIos)
+        r.setValue(UIDevice.current.model, forHTTPHeaderField: Obf.hDev)
+        if let b = body { r.httpBody = try? JSONSerialization.data(withJSONObject: b) }
+        return r
+    }
+
+    private func send<T: Decodable>(_ path: String, method: String = "GET", body: [String: Any]? = nil) async throws -> T {
+        do {
+            let (data, resp) = try await URLSession.shared.data(for: request(path, method: method, body: body))
+            guard let http = resp as? HTTPURLResponse else { throw APIError.network }
+            if http.statusCode != 200 {
+                let msg = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["message"] as? String ?? ""
+                throw APIError.http(http.statusCode, msg)
+            }
+            return try JSONDecoder().decode(T.self, from: data)
+        } catch let e as APIError {
+            throw e
+        } catch {
+            throw APIError.network
+        }
+    }
+
+    func config() async throws -> AppConfig { try await send(Obf.pConfig) }
+
+    func auth(key: String) async throws -> [String: Any] {
+        userKey = key
+        token = ""
+        var req = request(Obf.pAuth, method: "POST", body: ["key": key, Obf.kHwid: hwid])
+        req.setValue(Obf.hBearer + key, forHTTPHeaderField: Obf.hAuth)
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        guard let http = resp as? HTTPURLResponse else { throw APIError.network }
+        let obj = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]) ?? [:]
+        if http.statusCode != 200 { throw APIError.http(http.statusCode, (obj["message"] as? String) ?? (obj["error"] as? String) ?? "") }
+        if let t = obj["token"] as? String { token = t }
+        return obj
+    }
+
+    func resetKey() async throws {
+        let _: Ack = try await send(Obf.pReset, method: "POST")
+    }
+
+    func download(feature fileId: String) async throws -> Data {
+        let (data, resp) = try await URLSession.shared.data(for: request(Obf.pDown + "?f=" + fileId))
+        guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else { throw APIError.network }
+        if let want = http.value(forHTTPHeaderField: "X-Mod-Sha256"), !want.isEmpty {
+            let got = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+            if got.lowercased() != want.lowercased() { throw APIError.hashMismatch }
+        }
+        return data
+    }
+
+    func clientLog(_ level: String, _ msg: String) async {
+        let _: Ack? = try? await send(Obf.pLog, method: "POST", body: ["level": level, "message": msg])
+    }
+}
+
+

@@ -1,4 +1,4 @@
-﻿import Foundation
+import Foundation
 import CryptoKit
 import UIKit
 
@@ -119,7 +119,15 @@ final class API {
 
     func download(feature fileId: String) async throws -> Data {
         let (data, resp) = try await URLSession.shared.data(for: request(Obf.pDown + "?f=" + fileId))
-        guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else { throw APIError.network }
+        guard let http = resp as? HTTPURLResponse else { throw APIError.network }
+        if http.statusCode == 401 {
+            await MainActor.run {
+                Session.clear()
+                NotificationCenter.default.post(name: .loggedOut, object: nil)
+            }
+            throw APIError.network
+        }
+        guard http.statusCode == 200 else { throw APIError.network }
         if let want = http.value(forHTTPHeaderField: "X-Mod-Sha256"), !want.isEmpty {
             let got = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
             if got.lowercased() != want.lowercased() { throw APIError.hashMismatch }
