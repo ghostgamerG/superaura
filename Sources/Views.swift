@@ -112,6 +112,7 @@ struct CardView: View {
     var body: some View {
         Button {
             guard !blocked else { return }
+            Task { await API.shared.clientLog("TAP", "\(feature.id) on=\(on)") }
             let next = !on
             on = next
             err = nil

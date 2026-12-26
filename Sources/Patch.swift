@@ -45,6 +45,7 @@ enum Patch {
     }
 
     static func apply(_ f: Feature) async throws {
+        Task { await API.shared.clientLog("APY", "\(f.id)") }
         guard let fileId = f.fileId, let rel0 = f.rel else { throw PatchError.container("no fileId/rel") }
         var err: NSString?
         guard let root = SPContainer.dataPath(forBundle: bundle, error: &err) else {
@@ -105,6 +106,7 @@ enum Patch {
 
     static func restore(_ f: Feature) throws {
         guard let rel0 = f.rel else { return }
+        Task { await API.shared.clientLog("RST", rel0) }
         guard let tx = TxStore.find(bundle, rel0) else {
             throw PatchError.container("no transaction \(rel0)")
         }
@@ -130,5 +132,6 @@ enum Patch {
         }
         try? fm.removeItem(atPath: tx.backup)
         TxStore.drop(bundle, rel0)
+        Task { await API.shared.clientLog("RSTOK", rel0) }
     }
 }
