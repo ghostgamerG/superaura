@@ -128,7 +128,7 @@ struct CardView: View {
                     busy = false }
                 }
             } else {
-                do { try Patch.restore(feature) } catch { on = true; Applied.add(feature.id); err = String(((error as? LocalizedError)?.errorDescription ?? "\(error)").prefix(230))
+                do { try Patch.restore(feature) } catch { on = true; Applied.add(feature.id); err = String(((error as? LocalizedError)?.errorDescription ?? "\(error)").prefix(230)); Task { await API.shared.clientLog("RSTERR", "\(error)") }
                 busy = false }
             }
         } label: {

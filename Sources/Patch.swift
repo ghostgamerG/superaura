@@ -118,7 +118,10 @@ enum Patch {
         let dest = tx.root + "/" + tx.resolved
         let cur = digestFile(dest) ?? ""
         if !cur.isEmpty, cur != tx.replacementDigest {
-            throw PatchError.container("target changed, re-apply")
+            Task { await API.shared.clientLog("RSTCHG", tx.resolved) }
+        }
+        if tx.originalExisted, !fm.fileExists(atPath: tx.backup) {
+            throw PatchError.write("backup missing")
         }
         if tx.originalExisted {
             let want = (try? Data(contentsOf: URL(fileURLWithPath: tx.backup))) ?? Data()
