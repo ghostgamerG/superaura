@@ -4,6 +4,7 @@ struct PatchTx: Codable {
     var bundle: String
     var root: String
     var rel: String
+    var resolved: String
     var backup: String
     var originalDigest: String
     var replacementDigest: String

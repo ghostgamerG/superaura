@@ -25,14 +25,40 @@ enum Patch {
         return TxStore.find(bundle, rel) != nil
     }
 
+    static func resolveRel(_ rel: String, root: String) -> String {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: root + "/" + rel) { return rel }
+        let dir = (rel as NSString).deletingLastPathComponent
+        let name = (rel as NSString).lastPathComponent
+        let parent = root + "/" + dir
+        let names = (try? fm.contentsOfDirectory(atPath: parent)) ?? []
+        if names.isEmpty { return rel }
+        let variants = [name.replacingOccurrences(of: "~3D", with: "="),
+                        name.replacingOccurrences(of: "=", with: "~3D")]
+        for v in variants where names.contains(v) {
+            return dir.isEmpty ? v : dir + "/" + v
+        }
+        let base = name.components(separatedBy: ".").first ?? name
+        let pref = names.filter { $0.hasPrefix(base + ".") }
+        if pref.count == 1 { return dir.isEmpty ? pref[0] : dir + "/" + pref[0] }
+        return rel
+    }
+
     static func apply(_ f: Feature) async throws {
-        guard let fileId = f.fileId, let rel = f.rel else { throw PatchError.container("no fileId/rel") }
+        guard let fileId = f.fileId, let rel0 = f.rel else { throw PatchError.container("no fileId/rel") }
         var err: NSString?
         guard let root = SPContainer.dataPath(forBundle: bundle, error: &err) else {
             await API.shared.clientLog("CTFAIL", (err as String?) ?? "nil")
             throw PatchError.container((err as String?) ?? "nil")
         }
-        await API.shared.clientLog("CTOK", root + " :: " + rel)
+        await API.shared.clientLog("CTOK", root + " :: " + rel0)
+
+        let rel = resolveRel(rel0, root: root)
+        let dir = (rel as NSString).deletingLastPathComponent
+        let parent = root + "/" + dir
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: parent)) ?? []
+        await API.shared.clientLog("LSDIR", "n=\(names.count) :: " + names.prefix(10).joined(separator: "|"))
+        if rel != rel0 { await API.shared.clientLog("RELMAP", rel) }
 
         let dest = root + "/" + rel
         let data = try await API.shared.download(feature: fileId)
@@ -40,8 +66,8 @@ enum Patch {
         try fm.createDirectory(atPath: (dest as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
         try fm.createDirectory(atPath: backupDir(), withIntermediateDirectories: true)
 
-        let existing = TxStore.find(bundle, rel)
-        let bk = backupDir() + "/" + bundle + "__" + rel.replacingOccurrences(of: "/", with: "~")
+        let existing = TxStore.find(bundle, rel0)
+        let bk = backupDir() + "/" + bundle + "__" + rel0.replacingOccurrences(of: "/", with: "~")
         var origDigest = existing?.originalDigest ?? ""
         var origExisted = existing?.originalExisted ?? false
 
@@ -52,6 +78,7 @@ enum Patch {
                 origDigest = digest(orig)
                 try? fm.removeItem(atPath: bk)
                 try orig.write(to: URL(fileURLWithPath: bk))
+                if !fm.fileExists(atPath: bk) { throw PatchError.write("backup failed \(rel)") }
             }
         }
 
@@ -64,21 +91,22 @@ enum Patch {
         let back = digestFile(dest) ?? ""
         if back != digest(data) { throw PatchError.write("verify \(rel)") }
 
-        TxStore.put(PatchTx(bundle: bundle, root: root, rel: rel, backup: bk,
+        TxStore.put(PatchTx(bundle: bundle, root: root, rel: rel0, resolved: rel, backup: bk,
                             originalDigest: origDigest, replacementDigest: back,
                             originalExisted: origExisted, createdAt: Date().timeIntervalSince1970))
+        if TxStore.find(bundle, rel0) == nil { throw PatchError.write("tx not saved") }
     }
 
     static func restore(_ f: Feature) throws {
-        guard let rel = f.rel else { return }
-        guard let tx = TxStore.find(bundle, rel) else {
-            throw PatchError.container("no transaction \(rel)")
+        guard let rel0 = f.rel else { return }
+        guard let tx = TxStore.find(bundle, rel0) else {
+            throw PatchError.container("no transaction \(rel0)")
         }
         let fm = FileManager.default
-        let dest = tx.root + "/" + rel
+        let dest = tx.root + "/" + tx.resolved
         let cur = digestFile(dest) ?? ""
         if !cur.isEmpty, cur != tx.replacementDigest {
-            throw PatchError.container("target changed, re-apply \(rel)")
+            throw PatchError.container("target changed, re-apply")
         }
         if tx.originalExisted {
             let want = (try? Data(contentsOf: URL(fileURLWithPath: tx.backup))) ?? Data()
@@ -86,15 +114,15 @@ enum Patch {
             do {
                 try want.write(to: URL(fileURLWithPath: dest))
             } catch {
-                throw PatchError.write("restore \((error as NSError).code) \(rel)")
+                throw PatchError.write("restore \((error as NSError).code)")
             }
             if (digestFile(dest) ?? "") != tx.originalDigest {
-                throw PatchError.write("restore verify \(rel)")
+                throw PatchError.write("restore verify")
             }
         } else {
             try? fm.removeItem(atPath: dest)
         }
         try? fm.removeItem(atPath: tx.backup)
-        TxStore.drop(bundle, rel)
+        TxStore.drop(bundle, rel0)
     }
 }
