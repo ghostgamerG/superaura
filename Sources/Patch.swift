@@ -6,7 +6,9 @@ enum Patch {
         Sound.shared.game == "max" ? "com.dts.freefiremax" : "com.dts.freefireth"
     }
 
-    private static var rootCache: [String: String] = [:]    static func backupDir() -> String {
+    private static var rootCache: [String: String] = [:]
+
+    static func backupDir() -> String {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return base.appendingPathComponent("backup", isDirectory: true).path
     }

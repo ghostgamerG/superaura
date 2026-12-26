@@ -85,7 +85,8 @@ struct CardView: View {
     let feature: Feature
     @State private var on = false
     @State private var err: String?
-    @State private var busy = false@@    @State private var pending = false
+    @State private var busy = false
+    @State private var pending = false
 
     private var blocked: Bool { feature.status == "black" }
     private var tint: Color {
