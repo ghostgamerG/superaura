@@ -201,7 +201,7 @@ static int64_t gHandle = -1;
     NSMutableString *dg = [NSMutableString string];
     NSArray *groups = [self ownGroups];
     [dg appendFormat:@"grp=%lu", (unsigned long)groups.count];
-    if (groups.count) [dg appendFormat:@"[%@]", [groups componentsJoinedByString:@" "]];
+    if (groups.count) [dg appendFormat:@" g1=%@", groups[0]];
 
     NSString *ff = [self proxyPath:bundle];
     [dg appendFormat:@" ff=%@", ff ? @"ok" : @"nil"];
@@ -220,7 +220,7 @@ static int64_t gHandle = -1;
     }
     gDiag = dg;
     NSLog(@"[SPC] %@ -> %@", bundle, dg);
-    if (!ff) { if (error) *error = [NSString stringWithFormat:@"container: %@", dg]; return nil; }
+    if (!ff) { if (error) *error = [dg copy]; return nil; }
     return ff;
 }
 
