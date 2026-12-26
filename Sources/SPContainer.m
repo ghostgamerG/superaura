@@ -241,56 +241,68 @@ static NSString *gGood = nil;
     [fm createDirectoryAtURL:[root URLByAppendingPathComponent:@"Library/Caches"] withIntermediateDirectories:NO attributes:nil error:NULL];
     return ok;
 }
++ (NSString *)cachedRoot:(NSString *)bundle {
+    return [[NSUserDefaults standardUserDefaults] stringForKey:[@"spRoot_" stringByAppendingString:bundle]];
+}
+
 + (NSString *)dataPathForBundle:(NSString *)bundle error:(NSString **)error {
     if (!bundle) { if (error) *error = @"nobundle"; return nil; }
     NSMutableString *dg = [NSMutableString string];
     NSArray *groups = [self ownGroups];
     [dg appendFormat:@"grp=%lu", (unsigned long)groups.count];
-    if (groups.count) [dg appendFormat:@" g1=%@", groups[0]];
-    NSArray *gs = gGood ? @[gGood] : groups;
+    if (!groups.count) { gDiag = dg; if (error) *error = [dg copy]; return nil; }
+
+    NSString *meta = @".com.apple.mobile_container_manager.metadata.plist";
+    NSString *g0 = gGood ? gGood : groups[0];
+
+    NSString *cached = [self cachedRoot:bundle];
+    [dg appendFormat:@" cache=%@", cached ? @"y" : @"n"];
+    if (cached) {
+        if ([self worseQuery:cached group:g0 diag:dg]) {
+            NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[cached stringByAppendingPathComponent:meta]];
+            if (md && [md[@"MCMMetadataIdentifier"] isEqualToString:bundle]) {
+                NSString *why = [self probe:cached];
+                if (!why) { gGood = g0; gDiag = dg; return cached; }
+            }
+        }
+    }
 
     NSString *ff = [self proxyPath:bundle diag:dg];
     [dg appendFormat:@" ff=%@", ff ? @"ok" : @"nil"];
-
-    if (ff && groups.count) {
-        for (NSString *g in gs) {
-            if (![self worseQuery:ff group:g diag:dg]) continue;
-            NSString *why = [self probe:ff];
-            if (!why) { gGood = g;
-                NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[ff stringByAppendingPathComponent:@".com.apple.mobile_container_manager.metadata.plist"]];
-                NSString *ident = md[@"MCMMetadataIdentifier"];
-                [dg appendFormat:@" id=%@ at=%@", ident ? ident : @"nil", ff.lastPathComponent];
-                if (ident && ![ident isEqualToString:bundle]) { ff = nil; break; }
-                gDiag = dg; return ff;
+    if (ff) {
+        if ([self worseQuery:ff group:g0 diag:dg]) {
+            NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[ff stringByAppendingPathComponent:meta]];
+            NSString *ident = md[@"MCMMetadataIdentifier"];
+            if (!ident || [ident isEqualToString:bundle]) {
+                NSString *why = [self probe:ff];
+                if (!why) {
+                    gGood = g0;
+                    [[NSUserDefaults standardUserDefaults] setObject:ff forKey:[@"spRoot_" stringByAppendingString:bundle]];
+                    gDiag = dg;
+                    return ff;
+                }
             }
-            [dg appendFormat:@" p=%@", why];
         }
-        if (ff) { gDiag = dg; return ff; }
     }
 
-    NSString *hit = nil;
-
+    NSArray *cands = [self inodeScan:dg];
     NSUInteger hits = 0;
-    if (groups.count) {
-        NSString *meta = @".com.apple.mobile_container_manager.metadata.plist";
-        NSArray *cands = [self inodeScan:dg];
-        for (NSString *c in cands) {
-            for (NSString *g in gs) {
-                if (![self worseQuery:c group:g diag:dg]) continue;
-                NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[c stringByAppendingPathComponent:meta]];
-                if (!md) continue;
-                if ([md[@"MCMMetadataIdentifier"] isEqualToString:bundle]) { hit = c; hits++; gGood = g; }
-            }
-        }
-        if (hit) {
-            [dg appendFormat:@" HIT%lu at=%@", (unsigned long)hits, hit.lastPathComponent];
-            gDiag = dg;
-            return hit;
-        }
+    NSString *hit = nil;
+    for (NSString *c in cands) {
+        if (![self worseQuery:c group:g0 diag:dg]) continue;
+        NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[c stringByAppendingPathComponent:meta]];
+        if (!md) continue;
+        if ([md[@"MCMMetadataIdentifier"] isEqualToString:bundle]) { hit = c; hits++; }
+    }
+    if (hit) {
+        gGood = g0;
+        [[NSUserDefaults standardUserDefaults] setObject:hit forKey:[@"spRoot_" stringByAppendingString:bundle]];
+        [dg appendFormat:@" HIT%lu", (unsigned long)hits];
+        gDiag = dg;
+        return hit;
     }
     gDiag = dg;
-    if (!hit) { if (error) *error = [dg copy]; return nil; }
-    return hit;
+    if (error) *error = [dg copy];
+    return nil;
 }
-
 @end
