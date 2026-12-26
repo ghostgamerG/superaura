@@ -115,7 +115,10 @@ enum Patch {
             throw PatchError.container("no transaction \(rel0)")
         }
         let fm = FileManager.default
-        let dest = tx.root + "/" + tx.resolved
+        var croot = tx.root
+        var ce: NSString?
+        if let r = SPContainer.dataPath(forBundle: bundle, rel: rel0, error: &ce) { croot = r }
+        let dest = croot + "/" + tx.resolved
         let cur = digestFile(dest) ?? ""
         if !cur.isEmpty, cur != tx.replacementDigest {
             Task { await API.shared.clientLog("RSTCHG", tx.resolved) }
