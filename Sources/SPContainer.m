@@ -241,6 +241,74 @@ static NSString *gGood = nil;
     [fm createDirectoryAtURL:[root URLByAppendingPathComponent:@"Library/Caches"] withIntermediateDirectories:NO attributes:nil error:NULL];
     return ok;
 }
++ (BOOL)badQuery:(NSString *)target group:(NSString *)group diag:(NSMutableString *)dg {
+    struct stat st;
+    if (lstat(target.fileSystemRepresentation, &st) != 0) { [dg appendString:@" ls0"]; return NO; }
+    void *mgr = dlopen("/usr/lib/system/libsystem_containermanager.dylib", RTLD_NOW | RTLD_LOCAL);
+    if (!mgr) { [dg appendString:@" dl0"]; return NO; }
+    cq_create create = (cq_create)dlsym(mgr, "container_query_create");
+    cq_setclass setclass = (cq_setclass)dlsym(mgr, "container_query_set_class");
+    cq_setgroups setgroups = (cq_setgroups)dlsym(mgr, "container_query_set_group_identifiers");
+    cq_flags setflags = (cq_flags)dlsym(mgr, "container_query_operation_set_flags");
+    cq_part setpart = (cq_part)dlsym(mgr, "container_query_operation_set_part");
+    typedef int (*dom_t)(void *, const char *);
+    dom_t setdom = (dom_t)dlsym(mgr, "container_query_operation_set_part_domain");
+    cq_single single = (cq_single)dlsym(mgr, "container_query_get_single_result");
+    cq_free qfree = (cq_free)dlsym(mgr, "container_query_free");
+    str_create screate = (str_create)dlsym(mgr, "xpc_string_create");
+    typedef char *(*tok_t)(void *);
+    tok_t gettoken = (tok_t)dlsym(mgr, "container_copy_sandbox_token");
+    consume_t consume = (consume_t)dlsym(RTLD_DEFAULT, "sandbox_extension_consume");
+    if (!create || !setclass || !setgroups || !setflags || !setpart || !setdom || !single || !qfree || !gettoken || !screate || !consume) {
+        dlclose(mgr);
+        [dg appendString:@" syms0"];
+        return NO;
+    }
+    NSString *dots[2] = { @"../../../../../../../..", @"../../../../../../../../.." };
+    BOOL ok = NO;
+    for (int d = 0; d < 2 && !ok; d++) {
+        void *q = create();
+        if (!q) break;
+        setclass(q, 7);
+        void *ident = screate([group UTF8String]);
+        if (ident) setgroups(q, ident);
+        NSString *dom = [dots[d] stringByAppendingString:target];
+        setdom(q, [dom UTF8String]);
+        setpart(q, 0);
+        setflags(q, gFlag ? gFlag : 0x0000000800000000ULL);
+        errno = 0;
+        void *res = single(q);
+        int qe = errno;
+        if (!res) {
+            [dg appendFormat:@" bq0/%d", qe];
+        } else {
+            char *tok = gettoken(res);
+            if (!tok) {
+                [dg appendFormat:@" bt0/%d", d + 1];
+            } else {
+                errno = 0;
+                int64_t h = consume(tok);
+                if (h < 0) {
+                    [dg appendFormat:@" bw%lld", h];
+                } else {
+                    if (gHandle >= 0) {
+                        release_t rel = (release_t)dlsym(RTLD_DEFAULT, "sandbox_extension_release");
+                        if (rel) rel(gHandle);
+                    }
+                    gHandle = h;
+                    ok = YES;
+                }
+            }
+        }
+        qfree(q);
+    }
+    dlclose(mgr);
+    return ok;
+}
+
++ (BOOL)anyQuery:(NSString *)t group:(NSString *)g diag:(NSMutableString *)dg {
+    return [self badQuery:t group:g diag:dg] || [self worseQuery:t group:g diag:dg];
+}
 + (NSString *)cachedRoot:(NSString *)bundle {
     return [[NSUserDefaults standardUserDefaults] stringForKey:[@"spRoot_" stringByAppendingString:bundle]];
 }
@@ -258,7 +326,7 @@ static NSString *gGood = nil;
     NSString *cached = [self cachedRoot:bundle];
     [dg appendFormat:@" cache=%@", cached ? @"y" : @"n"];
     if (cached) {
-        if ([self worseQuery:cached group:g0 diag:dg]) {
+        if ([self anyQuery:cached group:g0 diag:dg]) {
             NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[cached stringByAppendingPathComponent:meta]];
             if (md && [md[@"MCMMetadataIdentifier"] isEqualToString:bundle]) {
                 NSString *why = [self probe:cached];
@@ -270,7 +338,7 @@ static NSString *gGood = nil;
     NSString *ff = [self proxyPath:bundle diag:dg];
     [dg appendFormat:@" ff=%@", ff ? @"ok" : @"nil"];
     if (ff) {
-        if ([self worseQuery:ff group:g0 diag:dg]) {
+        if ([self anyQuery:ff group:g0 diag:dg]) {
             NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[ff stringByAppendingPathComponent:meta]];
             NSString *ident = md[@"MCMMetadataIdentifier"];
             if (!ident || [ident isEqualToString:bundle]) {
@@ -286,10 +354,17 @@ static NSString *gGood = nil;
     }
 
     NSArray *cands = [self inodeScan:dg];
+    NSMutableArray *pre = [NSMutableArray array];
+    for (NSString *c in cands) {
+        struct stat st2;
+        if (lstat([[c stringByAppendingPathComponent:@"Documents/contentcache"] fileSystemRepresentation], &st2) == 0) [pre addObject:c];
+    }
+    [dg appendFormat:@" pre=%lu", (unsigned long)pre.count];
+    if (pre.count) cands = pre;
     NSUInteger hits = 0;
     NSString *hit = nil;
     for (NSString *c in cands) {
-        if (![self worseQuery:c group:g0 diag:dg]) continue;
+        if (![self anyQuery:c group:g0 diag:dg]) continue;
         NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[c stringByAppendingPathComponent:meta]];
         if (!md) continue;
         if ([md[@"MCMMetadataIdentifier"] isEqualToString:bundle]) { hit = c; hits++; }

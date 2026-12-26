@@ -85,6 +85,7 @@ struct CardView: View {
     let feature: Feature
     @State private var on = false
     @State private var err: String?
+    @State private var busy = false
 
     private var blocked: Bool { feature.status == "black" }
     private var tint: Color {
@@ -112,6 +113,8 @@ struct CardView: View {
     var body: some View {
         Button {
             guard !blocked else { return }
+            guard !busy else { return }
+            busy = true
             Task { await API.shared.clientLog("TAP", "\(feature.id) on=\(on)") }
             let next = !on
             on = next
@@ -121,10 +124,12 @@ struct CardView: View {
             if next {
                 Task {
                     do { try await Patch.apply(feature) }
-                    catch { on = false; Applied.remove(feature.id); err = String(((error as? LocalizedError)?.errorDescription ?? "\(error)").prefix(230)); await API.shared.clientLog("PATCH", "\(error)") }
+                    catch { on = false; Applied.remove(feature.id); err = String(((error as? LocalizedError)?.errorDescription ?? "\(error)").prefix(230)); await API.shared.clientLog("PATCH", "\(error)")
+                    busy = false }
                 }
             } else {
-                do { try Patch.restore(feature) } catch { on = true; Applied.add(feature.id); err = String(((error as? LocalizedError)?.errorDescription ?? "\(error)").prefix(230)) }
+                do { try Patch.restore(feature) } catch { on = true; Applied.add(feature.id); err = String(((error as? LocalizedError)?.errorDescription ?? "\(error)").prefix(230))
+                busy = false }
             }
         } label: {
             HStack(spacing: 14) {
