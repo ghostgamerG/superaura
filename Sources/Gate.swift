@@ -114,15 +114,20 @@ struct AuthView: View {
             busy = false
             onSuccess()
         } catch APIError.network {
-            progress = 100
-            Session.save(key: key, expiry: Date().addingTimeInterval(7 * 86400))
             busy = false
-            onSuccess()
+            progress = 0
+            step = 0
+            self.error = "NO CONNECTION"
+        } catch let e as APIError {
+            busy = false
+            progress = 0
+            step = 0
+            if case .http(_, let m) = e, !m.isEmpty { self.error = m } else { self.error = "COULD NOT VERIFY YOUR KEY" }
         } catch {
             busy = false
             progress = 0
             step = 0
-            if let e = error as? APIError, case .http(_, let m) = e, !m.isEmpty { self.error = m } else { self.error = "COULD NOT VERIFY YOUR KEY" }
+            self.error = "COULD NOT VERIFY YOUR KEY"
         }
     }
 }
