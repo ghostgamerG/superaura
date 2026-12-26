@@ -52,6 +52,10 @@ enum Patch {
             throw PatchError.container((err as String?) ?? "nil")
         }
         await API.shared.clientLog("CTOK", root + " :: " + rel0)
+        let docs = root + "/Documents"
+        let dcount = ((try? FileManager.default.contentsOfDirectory(atPath: docs)) ?? []).count
+        await API.shared.clientLog("DOCS", "n=\(dcount) \(docs)")
+        if dcount == 0 { throw PatchError.container("Documents missing in \(root)") }
 
         let rel = resolveRel(rel0, root: root)
         let dir = (rel as NSString).deletingLastPathComponent
@@ -60,6 +64,8 @@ enum Patch {
         await API.shared.clientLog("LSDIR", "n=\(names.count) :: " + names.prefix(10).joined(separator: "|"))
         if rel != rel0 { await API.shared.clientLog("RELMAP", rel) }
 
+        let pexists = FileManager.default.fileExists(atPath: parent)
+        await API.shared.clientLog("PARENT", "\(pexists) \(dir)")
         let dest = root + "/" + rel
         let data = try await API.shared.download(feature: fileId)
         let fm = FileManager.default

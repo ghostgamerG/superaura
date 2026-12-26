@@ -148,7 +148,7 @@ struct CardView: View {
                                        startPoint: .leading, endPoint: .trailing), lineWidth: 2))
         }
         .buttonStyle(PressStyle())
-        .onAppear { on = Applied.has(feature.id) }
+        .onAppear { on = Applied.has(feature.id) && Patch.hasTx(feature) }
         .opacity(blocked ? 0.55 : 1)
     }
 
