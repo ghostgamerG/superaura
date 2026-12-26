@@ -5,6 +5,7 @@
 #import <unistd.h>
 #import <errno.h>
 #import <string.h>
+#import <CoreFoundation/CoreFoundation.h>
 
 typedef void *(*cq_create)(void);
 typedef void (*cq_setclass)(void *, int);
@@ -15,15 +16,14 @@ typedef void (*cq_flags)(void *, uint64_t);
 typedef void *(*cq_single)(void *);
 typedef void (*cq_free)(void *);
 typedef char *(*co_path)(void *);
-typedef char *(*co_token)(void *);
+typedef char *(*co_token)(void *, int *);
 typedef int (*co_act)(void *);
 typedef void *(*arr_create)(void *, size_t);
 typedef void (*arr_append)(void *, void *);
 typedef void *(*str_create)(const char *);
 typedef int (*consume_t)(const char *);
-typedef int (*release_t)(int);
 typedef void *(*sec_self)(void *);
-typedef void *(*sec_ent)(void *, const char *, void *);
+typedef void *(*sec_ent)(void *, CFStringRef, void *);
 
 static NSString *gGroup;
 
@@ -37,6 +37,10 @@ static NSString *gGroup;
     return v;
 }
 
++ (CFStringRef)cfstr:(const char *)s {
+    return CFStringCreateWithCString(NULL, s, kCFStringEncodingUTF8);
+}
+
 + (NSString *)entitled:(NSString *)bundle {
     void *h = dlopen("/System/Library/Frameworks/Security.framework/Security", RTLD_NOW);
     if (!h) return @"nosym";
@@ -46,14 +50,26 @@ static NSString *gGroup;
     void *task = create(NULL);
     if (!task) return @"notask";
     int ha = 0, grp = 0;
-    void *v = copy(task, "com.apple.mobile.MobileHouseArrest", NULL);
-    if (v && CFGetTypeID(v) == CFBooleanGetTypeID()) ha = CFBooleanGetValue((CFBooleanRef)v) ? 1 : 0;
-    v = copy(task, "com.apple.security.application-groups", NULL);
-    if (v) grp = 1;
+    CFStringRef k1 = [self cfstr:"com.apple.mobile.MobileHouseArrest"];
+    CFStringRef k2 = [self cfstr:"com.apple.security.application-groups"];
+    if (k1) {
+        void *v = copy(task, k1, NULL);
+        if (v) {
+            if (CFGetTypeID(v) == CFBooleanGetTypeID()) ha = CFBooleanGetValue((CFBooleanRef)v) ? 1 : 0;
+            CFRelease(v);
+        }
+        CFRelease(k1);
+    }
+    if (k2) {
+        void *v = copy(task, k2, NULL);
+        if (v) { grp = 1; CFRelease(v); }
+        CFRelease(k2);
+    }
     return [NSString stringWithFormat:@"ha=%d grp=%d", ha, grp];
 }
 
 + (NSString *)dataPathForBundle:(NSString *)bundle error:(NSString **)error {
+    if (!bundle) { if (error) *error = @"nobundle"; return nil; }
     void *cm = dlopen("/usr/lib/system/libsystem_containermanager.dylib", RTLD_NOW);
     void *xp = dlopen("/usr/lib/system/libxpc.dylib", RTLD_NOW);
     if (!cm || !xp) { if (error) *error = @"dlopen"; return nil; }
@@ -81,7 +97,7 @@ static NSString *gGroup;
     }
 
     NSString *ent = [self entitled:bundle];
-    NSLog(@"[SPC] bundle=%@ %@", bundle, ent);
+    NSLog(@"[SPC] start bundle=%@ %@", bundle, ent);
 
     NSString *grp = [self group];
     struct { int useGroup; int cls; int part; } tries[6] = {
@@ -90,35 +106,41 @@ static NSString *gGroup;
 
     NSString *out = nil;
     for (int i = 0; i < 6 && !out; i++) {
+        NSLog(@"[SPC] try i=%d g=%d c=%d p=%d", i, tries[i].useGroup, tries[i].cls, tries[i].part);
         void *q = create();
         if (!q) continue;
         if (setpart) setpart(q, tries[i].part);
         if (setflags) setflags(q, 0);
         void *arr = acreate(NULL, 0);
+        if (arr) {
+            void *sv = screate([(tries[i].useGroup ? grp : bundle) UTF8String]);
+            if (sv) aappend(arr, sv);
+        }
         if (tries[i].useGroup) {
-            if (!setgroups) { if (qfree) qfree(q); continue; }
-            aappend(arr, screate([grp UTF8String]));
+            if (!setgroups || !arr) { if (qfree) qfree(q); continue; }
             setgroups(q, arr);
         } else {
             setclass(q, tries[i].cls);
-            aappend(arr, screate([bundle UTF8String]));
-            setids(q, arr);
+            if (arr) setids(q, arr);
         }
         errno = 0;
         void *obj = single(q);
         int qe = errno;
         if (obj) {
-            if (activate) activate(obj);
+            if (activate) { activate(obj); NSLog(@"[SPC] act i=%d", i); }
             if (gettoken && consume) {
-                char *tok = gettoken(obj);
-                if (tok) {
+                int te = 0;
+                char *tok = gettoken(obj, &te);
+                if (tok && tok[0]) {
                     errno = 0;
                     int r = consume(tok);
-                    NSLog(@"[SPC] g=%d c=%d p=%d consume=%d errno=%d", tries[i].useGroup, tries[i].cls, tries[i].part, r, errno);
+                    NSLog(@"[SPC] g=%d c=%d p=%d consume=%d errno=%d te=%d", tries[i].useGroup, tries[i].cls, tries[i].part, r, errno, te);
+                } else {
+                    NSLog(@"[SPC] g=%d c=%d p=%d notoken te=%d", tries[i].useGroup, tries[i].cls, tries[i].part, te);
                 }
             }
             char *p = getpath(obj);
-            NSLog(@"[SPC] g=%d c=%d p=%d obj=1 path=%s errno=%d", tries[i].useGroup, tries[i].cls, tries[i].part, p ? p : "(null)", qe);
+            NSLog(@"[SPC] g=%d c=%d p=%d obj=1 path=%s", tries[i].useGroup, tries[i].cls, tries[i].part, p ? p : "(null)");
             if (p && p[0] == '/') out = [NSString stringWithUTF8String:p];
         } else {
             NSLog(@"[SPC] g=%d c=%d p=%d obj=0 errno=%d", tries[i].useGroup, tries[i].cls, tries[i].part, qe);
@@ -127,13 +149,17 @@ static NSString *gGroup;
     }
     if (out) return out;
 
-    Class proxy = NSClassFromString(@"LSApplicationProxy");
-    if (proxy) {
-        id pr = ((id (*)(id, SEL, id))objc_msgSend)((id)proxy, @selector(applicationProxyForIdentifier:), bundle);
-        if (pr) {
-            NSURL *u = ((id (*)(id, SEL))objc_msgSend)(pr, @selector(dataContainerURL));
-            if ([u isKindOfClass:[NSURL class]]) out = u.path;
+    @try {
+        Class proxy = NSClassFromString(@"LSApplicationProxy");
+        if (proxy) {
+            id pr = ((id (*)(id, SEL, id))objc_msgSend)((id)proxy, @selector(applicationProxyForIdentifier:), bundle);
+            if (pr) {
+                NSURL *u = ((id (*)(id, SEL))objc_msgSend)(pr, @selector(dataContainerURL));
+                if ([u isKindOfClass:[NSURL class]]) out = u.path;
+            }
         }
+    } @catch (NSException *e) {
+        NSLog(@"[SPC] proxy ex %@", e.reason);
     }
     if (!out && error) *error = [NSString stringWithFormat:@"nopath %@", ent];
     return out;
