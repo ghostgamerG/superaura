@@ -329,6 +329,7 @@ static NSString *gGood = nil;
     typedef void (*setids_t)(void *, void *);
     setids_t setids = (setids_t)dlsym(mgr, "container_query_set_identifiers");
     cq_part setpart = (cq_part)dlsym(mgr, "container_query_operation_set_part");
+    cq_flags setfl = (cq_flags)dlsym(mgr, "container_query_operation_set_flags");
     cq_single single = (cq_single)dlsym(mgr, "container_query_get_single_result");
     cq_free qfree = (cq_free)dlsym(mgr, "container_query_free");
     co_path getpath = (co_path)dlsym(mgr, "container_object_get_path");
