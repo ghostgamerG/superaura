@@ -3,19 +3,20 @@
 #import <objc/message.h>
 #import <errno.h>
 #import <string.h>
+#import <sys/stat.h>
 #import <CoreFoundation/CoreFoundation.h>
 
 typedef void *(*cq_create)(void);
-typedef void (*cq_setclass)(void *, int);
+typedef void (*cq_setclass)(void *, uint64_t);
 typedef void (*cq_setgroups)(void *, void *);
-typedef void (*cq_part)(void *, int);
+typedef void (*cq_part)(void *, uint64_t);
 typedef void (*cq_flags)(void *, uint64_t);
 typedef void *(*cq_single)(void *);
 typedef void (*cq_free)(void *);
 typedef char *(*co_path)(void *);
-typedef char *(*co_token)(void *, int *);
-typedef int (*consume_t)(const char *);
-typedef int (*release_t)(int);
+typedef char *(*co_token)(void *);
+typedef int64_t (*consume_t)(const char *);
+typedef int (*release_t)(int64_t);
 typedef void *(*arr_create)(void *, size_t);
 typedef void (*arr_append)(void *, void *);
 typedef void *(*str_create)(const char *);
@@ -23,7 +24,7 @@ typedef void *(*sec_self)(void *);
 typedef void *(*sec_ent)(void *, CFStringRef, void *);
 
 static NSString *gDiag = @"";
-static int gHandle = -1;
+static int64_t gHandle = -1;
 
 @implementation SPContainer
 
@@ -85,6 +86,15 @@ static int gHandle = -1;
     return [NSString stringWithFormat:@"nowrite(%d)", errno];
 }
 
++ (void)clean:(NSString *)group {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSURL *root = [fm containerURLForSecurityApplicationGroupIdentifier:group];
+    if (!root) return;
+    NSURL *c = [root URLByAppendingPathComponent:@"Library/Caches"];
+    [fm removeItemAtURL:c error:NULL];
+    [fm createDirectoryAtURL:c withIntermediateDirectories:NO attributes:nil error:NULL];
+}
+
 + (NSString *)scanContainers:(NSString *)bundle diag:(NSMutableString *)dg {
     NSFileManager *fm = [NSFileManager defaultManager];
     NSArray *bases = @[@"/private/var/mobile/Containers/Data/Application",
@@ -106,114 +116,84 @@ static int gHandle = -1;
     return nil;
 }
 
-+ (NSString *)groupPath:(NSString *)group diag:(NSMutableString *)dg {
-    void *cm = dlopen("/usr/lib/system/libsystem_containermanager.dylib", RTLD_NOW);
-    void *xp = dlopen("/usr/lib/system/libxpc.dylib", RTLD_NOW);
-    if (!cm || !xp) return nil;
-    cq_create create = (cq_create)dlsym(cm, "container_query_create");
-    cq_setclass setclass = (cq_setclass)dlsym(cm, "container_query_set_class");
-    cq_setgroups setgroups = (cq_setgroups)dlsym(cm, "container_query_set_group_identifiers");
-    cq_part setpart = (cq_part)dlsym(cm, "container_query_operation_set_part");
-    cq_single single = (cq_single)dlsym(cm, "container_query_get_single_result");
-    cq_free qfree = (cq_free)dlsym(cm, "container_query_free");
-    co_path getpath = (co_path)dlsym(cm, "container_object_get_path");
-    arr_create acreate = (arr_create)dlsym(xp, "xpc_array_create");
-    arr_append aappend = (arr_append)dlsym(xp, "xpc_array_append_value");
-    str_create screate = (str_create)dlsym(xp, "xpc_string_create");
-    if (!create || !setclass || !setgroups || !single || !getpath || !acreate || !aappend || !screate) return nil;
-    void *q = create();
-    if (!q) return nil;
-    setclass(q, 7);
-    if (setpart) setpart(q, 0);
-    void *arr = acreate(NULL, 0);
-    void *sv = screate([group UTF8String]);
-    if (arr && sv) aappend(arr, sv);
-    setgroups(q, arr);
-    errno = 0;
-    void *obj = single(q);
-    int e = errno;
-    NSString *p = nil;
-    if (obj) {
-        char *c = getpath(obj);
-        if (c && c[0] == '/') p = [NSString stringWithUTF8String:c];
-    } else {
-        [dg appendFormat:@" gp=0/%d", e];
-    }
-    if (qfree) qfree(q);
-    return p;
-}
-
 + (BOOL)worseQuery:(NSString *)target group:(NSString *)group diag:(NSMutableString *)dg {
-    NSString *gp = [self groupPath:group diag:dg];
-    if (!gp) return NO;
+    struct stat st;
+    if (lstat(target.fileSystemRepresentation, &st) != 0) { [dg appendString:@" noexist"]; return NO; }
+
     NSFileManager *fm = [NSFileManager defaultManager];
-    NSString *lib = [gp stringByAppendingPathComponent:@"Library"];
-    NSString *caches = [lib stringByAppendingPathComponent:@"Caches"];
-    [fm createDirectoryAtPath:lib withIntermediateDirectories:YES attributes:nil error:NULL];
-    [fm removeItemAtPath:caches error:NULL];
-    if (![fm createSymbolicLinkAtPath:caches withDestinationPath:target error:NULL]) {
-        [dg appendString:@" sym=fail"];
-        [fm createDirectoryAtPath:caches withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSURL *root = [fm containerURLForSecurityApplicationGroupIdentifier:group];
+    if (!root) { [dg appendString:@" grp=nourl"]; return NO; }
+    [fm createDirectoryAtURL:[root URLByAppendingPathComponent:@"Library"] withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *caches = [[root URLByAppendingPathComponent:@"Library/Caches"] path];
+
+    void *mgr = dlopen("/usr/lib/system/libsystem_containermanager.dylib", RTLD_NOW | RTLD_LOCAL);
+    if (!mgr) { [dg appendString:@" dl=0"]; return NO; }
+    cq_create create = (cq_create)dlsym(mgr, "container_query_create");
+    cq_setclass setclass = (cq_setclass)dlsym(mgr, "container_query_set_class");
+    cq_setgroups setgroups = (cq_setgroups)dlsym(mgr, "container_query_set_group_identifiers");
+    cq_flags setflags = (cq_flags)dlsym(mgr, "container_query_operation_set_flags");
+    cq_part setpart = (cq_part)dlsym(mgr, "container_query_operation_set_part");
+    cq_single single = (cq_single)dlsym(mgr, "container_query_get_single_result");
+    cq_free qfree = (cq_free)dlsym(mgr, "container_query_free");
+    co_token gettoken = (co_token)dlsym(mgr, "container_copy_sandbox_token");
+    str_create screate = (str_create)dlsym(mgr, "xpc_string_create");
+    consume_t consume = (consume_t)dlsym(RTLD_DEFAULT, "sandbox_extension_consume");
+    if (!create || !setclass || !setgroups || !setflags || !setpart || !single || !qfree || !gettoken || !screate || !consume) {
+        dlclose(mgr);
+        [dg appendString:@" syms=0"];
         return NO;
     }
-    void *cm = dlopen("/usr/lib/system/libsystem_containermanager.dylib", RTLD_NOW);
-    void *xp = dlopen("/usr/lib/system/libxpc.dylib", RTLD_NOW);
-    void *sbx = dlopen("/usr/lib/system/libsystem_sandbox.dylib", RTLD_NOW);
-    cq_create create = (cq_create)dlsym(cm, "container_query_create");
-    cq_setclass setclass = (cq_setclass)dlsym(cm, "container_query_set_class");
-    cq_setgroups setgroups = (cq_setgroups)dlsym(cm, "container_query_set_group_identifiers");
-    cq_part setpart = (cq_part)dlsym(cm, "container_query_operation_set_part");
-    cq_flags setflags = (cq_flags)dlsym(cm, "container_query_operation_set_flags");
-    cq_single single = (cq_single)dlsym(cm, "container_query_get_single_result");
-    cq_free qfree = (cq_free)dlsym(cm, "container_query_free");
-    co_token gettoken = (co_token)dlsym(cm, "container_copy_sandbox_token");
-    consume_t consume = sbx ? (consume_t)dlsym(sbx, "sandbox_extension_consume") : NULL;
-    release_t release = sbx ? (release_t)dlsym(sbx, "sandbox_extension_release") : NULL;
-    arr_create acreate = (arr_create)dlsym(xp, "xpc_array_create");
-    arr_append aappend = (arr_append)dlsym(xp, "xpc_array_append_value");
-    str_create screate = (str_create)dlsym(xp, "xpc_string_create");
 
-    BOOL ok = NO;
-    void *q = (create && setgroups && single && gettoken && consume) ? create() : NULL;
-    if (q) {
-        setclass(q, 7);
-        if (setpart) setpart(q, 3);
-        if (setflags) {
-            uint64_t flag = ([NSProcessInfo processInfo].operatingSystemVersion.majorVersion >= 27) ? (1ULL << 39) : (1ULL << 35);
-            setflags(q, flag);
-        }
-        void *arr = acreate(NULL, 0);
-        void *sv = screate([group UTF8String]);
-        if (arr && sv) aappend(arr, sv);
-        setgroups(q, arr);
-        errno = 0;
-        void *obj = single(q);
-        int qe = errno;
-        if (!obj) {
-            [dg appendFormat:@" wq=0/%d", qe];
-        } else {
-            int te = 0;
-            char *tok = gettoken(obj, &te);
-            if (!tok || !tok[0]) {
-                [dg appendFormat:@" tok=0/%d", te];
-            } else {
-                errno = 0;
-                int h = consume(tok);
-                [dg appendFormat:@" wq=%d/%d", h, errno];
-                if (h >= 0) {
-                    if (gHandle >= 0 && release) release(gHandle);
-                    gHandle = h;
-                    ok = YES;
-                }
-            }
-        }
-        if (qfree) qfree(q);
-    } else {
-        [dg appendString:@" wq=syms"];
-    }
+    void *q = create();
+    if (!q) { dlclose(mgr); [dg appendString:@" q=0"]; return NO; }
+    setclass(q, 7);
+    void *ident = screate([group UTF8String]);
+    if (ident) setgroups(q, ident);
+    setpart(q, 3);
+    uint64_t flag = ([NSProcessInfo processInfo].operatingSystemVersion.majorVersion >= 27) ? 0x0000008000000000ULL : 0x0000000800000000ULL;
+    setflags(q, flag);
+
     [fm removeItemAtPath:caches error:NULL];
-    [fm createDirectoryAtPath:caches withIntermediateDirectories:YES attributes:nil error:NULL];
-    return ok;
+    if (![fm createSymbolicLinkAtPath:caches withDestinationPath:target error:NULL]) {
+        qfree(q);
+        dlclose(mgr);
+        [dg appendString:@" sym=0"];
+        [self clean:group];
+        return NO;
+    }
+
+    errno = 0;
+    void *res = single(q);
+    int qe = errno;
+    if (!res) {
+        qfree(q);
+        dlclose(mgr);
+        [dg appendFormat:@" wq=-5/%d", qe];
+        [self clean:group];
+        return NO;
+    }
+    char *tok = gettoken(res);
+    if (!tok) {
+        qfree(q);
+        dlclose(mgr);
+        [dg appendString:@" tok=0"];
+        [self clean:group];
+        return NO;
+    }
+    errno = 0;
+    int64_t h = consume(tok);
+    int ce = errno;
+    qfree(q);
+    dlclose(mgr);
+    [self clean:group];
+    [dg appendFormat:@" wq=%lld/%d", h, ce];
+    if (h < 0) return NO;
+    if (gHandle >= 0) {
+        release_t rel = (release_t)dlsym(RTLD_DEFAULT, "sandbox_extension_release");
+        if (rel) rel(gHandle);
+    }
+    gHandle = h;
+    return YES;
 }
 
 + (NSString *)dataPathForBundle:(NSString *)bundle error:(NSString **)error {
