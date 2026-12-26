@@ -16,11 +16,11 @@ jobs:
       - run: |
           mkdir -p out/Payload
           cp -R build/Build/Products/Release-iphoneos/SuperAura.app out/Payload/
-          cd out && zip -qry ../SuperAura.ipa Payload
+          cd out && zip -qry "../Super Proxy v1.ipa" Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: SuperAura-ipa
-          path: SuperAura.ipa
+          name: SuperProxy-v1-ipa
+          path: Super Proxy v1.ipa
 
 
 
