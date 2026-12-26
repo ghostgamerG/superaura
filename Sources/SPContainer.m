@@ -322,6 +322,64 @@ static NSString *gGood = nil;
     return [[NSUserDefaults standardUserDefaults] stringForKey:[@"spRoot_" stringByAppendingString:bundle]];
 }
 
++ (NSString *)leasePath:(NSString *)ident group:(NSString *)group cls:(int)cls fi:(int)fi diag:(NSMutableString *)dg {
+    void *mgr = dlopen("/usr/lib/system/libsystem_containermanager.dylib", RTLD_NOW | RTLD_LOCAL);
+    if (!mgr) return nil;
+    cq_create create = (cq_create)dlsym(mgr, "container_query_create");
+    cq_setclass setclass = (cq_setclass)dlsym(mgr, "container_query_set_class");
+    typedef void (*setids_t)(void *, void *);
+    setids_t setids = (setids_t)dlsym(mgr, "container_query_set_identifiers");
+    cq_setgroups setgroups = (cq_setgroups)dlsym(mgr, "container_query_set_group_identifiers");
+    cq_flags setflags = (cq_flags)dlsym(mgr, "container_query_operation_set_flags");
+    cq_single single = (cq_single)dlsym(mgr, "container_query_get_single_result");
+    cq_free qfree = (cq_free)dlsym(mgr, "container_query_free");
+    co_path getpath = (co_path)dlsym(mgr, "container_object_get_path");
+    typedef char *(*tok_t)(void *);
+    tok_t gettoken = (tok_t)dlsym(mgr, "container_copy_sandbox_token");
+    str_create screate = (str_create)dlsym(mgr, "xpc_string_create");
+    consume_t consume = (consume_t)dlsym(RTLD_DEFAULT, "sandbox_extension_consume");
+    NSString *out = nil;
+    if (create && setclass && setids && setgroups && single && getpath && gettoken && screate && consume) {
+        void *q = create();
+        if (q) {
+            setclass(q, (uint64_t)cls);
+            void *i1 = screate([ident UTF8String]);
+            if (i1) setids(q, i1);
+            void *g1 = screate([group UTF8String]);
+            if (g1) setgroups(q, g1);
+            if (fi == 1 && setflags) setflags(q, 0x0000000800000000ULL);
+            if (fi == 2 && setflags) setflags(q, 0x0000008000000000ULL);
+            errno = 0;
+            void *obj = single(q);
+            int qe = errno;
+            if (!obj) {
+                [dg appendFormat:@" L%d.%d=o0/%d", cls, fi, qe];
+            } else {
+                char *tok = gettoken(obj);
+                if (!tok) {
+                    [dg appendFormat:@" L%d.%d=t0", cls, fi];
+                } else {
+                    int64_t h = consume(tok);
+                    if (h < 0) {
+                        [dg appendFormat:@" L%d.%d=c%lld", cls, fi, h];
+                    } else {
+                        if (gHandle >= 0) {
+                            release_t rl = (release_t)dlsym(RTLD_DEFAULT, "sandbox_extension_release");
+                            if (rl) rl(gHandle);
+                        }
+                        gHandle = h;
+                        char *pp = getpath(obj);
+                        if (pp && pp[0] == '/') out = [NSString stringWithUTF8String:pp];
+                    }
+                }
+            }
+            qfree(q);
+        }
+    }
+    dlclose(mgr);
+    return out;
+}
+
 + (NSString *)dataPathForBundle:(NSString *)bundle rel:(NSString *)rel error:(NSString **)error {
     if (!bundle) { if (error) *error = @"nobundle"; return nil; }
     NSMutableString *dg = [NSMutableString string];
@@ -329,37 +387,40 @@ static NSString *gGood = nil;
     [dg appendFormat:@"grp=%lu", (unsigned long)groups.count];
     if (!groups.count) { gDiag = dg; if (error) *error = [dg copy]; return nil; }
 
+    NSArray *gs = gGood ? @[gGood] : [groups sortedArrayUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+        BOOL a1 = [a hasSuffix:@".1"], b1 = [b hasSuffix:@".1"];
+        if (a1 != b1) return a1 ? NSOrderedAscending : NSOrderedDescending;
+        return [a compare:b];
+    }];
     NSString *meta = @".com.apple.mobile_container_manager.metadata.plist";
-    NSString *g0 = gGood ? gGood : groups[0];
+    int classes[4] = {2, 1, 3, 7};
 
-    NSString *cached = [self cachedRoot:bundle];
-    [dg appendFormat:@" cache=%@", cached ? @"y" : @"n"];
-    if (cached) {
-        if ([self anyQuery:cached group:g0 diag:dg]) {
-            NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[cached stringByAppendingPathComponent:meta]];
-            if (md && [md[@"MCMMetadataIdentifier"] isEqualToString:bundle]) {
-                NSString *why = [self probe:cached];
-                if (!why) { gGood = g0; gDiag = dg; return cached; }
+    for (NSString *g in gs) {
+        for (int ci = 0; ci < 4; ci++) {
+            for (int fi = 0; fi < 3; fi++) {
+                NSString *p = [self leasePath:bundle group:g cls:classes[ci] fi:fi diag:dg];
+                if (!p) continue;
+                NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[p stringByAppendingPathComponent:meta]];
+                NSString *id2 = md[@"MCMMetadataIdentifier"];
+                [dg appendFormat:@" P=%@/%@", p.lastPathComponent, id2 ? id2 : @"nil"];
+                if (id2 && ![id2 isEqualToString:bundle]) continue;
+                NSString *why = [self probe:p];
+                if (!why) {
+                    gGood = g;
+                    [[NSUserDefaults standardUserDefaults] setObject:p forKey:[@"spRoot_" stringByAppendingString:bundle]];
+                    gDiag = dg;
+                    return p;
+                }
+                [dg appendFormat:@" pr=%@", why];
             }
         }
+        if (gGood) break;
     }
 
-    NSString *ff = [self proxyPath:bundle diag:dg];
-    [dg appendFormat:@" ff=%@", ff ? @"ok" : @"nil"];
-    if (ff) {
-        if ([self anyQuery:ff group:g0 diag:dg]) {
-            NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[ff stringByAppendingPathComponent:meta]];
-            NSString *ident = md[@"MCMMetadataIdentifier"];
-            if (!ident || [ident isEqualToString:bundle]) {
-                NSString *why = [self probe:ff];
-                if (!why) {
-                    gGood = g0;
-                    [[NSUserDefaults standardUserDefaults] setObject:ff forKey:[@"spRoot_" stringByAppendingString:bundle]];
-                    gDiag = dg;
-                    return ff;
-                }
-            }
-        }
+    NSString *cached = [self cachedRoot:bundle];
+    if (cached) {
+        NSString *why = [self probe:cached];
+        if (!why) { gDiag = dg; return cached; }
     }
 
     NSArray *cands = [[NSUserDefaults standardUserDefaults] arrayForKey:@"spCands"];
@@ -368,43 +429,18 @@ static NSString *gGood = nil;
         cands = [self inodeScan:dg];
         if (cands.count) [[NSUserDefaults standardUserDefaults] setObject:cands forKey:@"spCands"];
     }
-    NSMutableArray *exact = [NSMutableArray array];
-    NSMutableArray *soft = [NSMutableArray array];
     for (NSString *c in cands) {
-        struct stat st2;
-        if (rel && lstat([[c stringByAppendingPathComponent:rel] fileSystemRepresentation], &st2) == 0) { [exact addObject:c]; continue; }
-        if (lstat([[c stringByAppendingPathComponent:@"Documents/contentcache"] fileSystemRepresentation], &st2) == 0) [soft addObject:c];
-    }
-    [dg appendFormat:@" ex=%lu pre=%lu", (unsigned long)exact.count, (unsigned long)soft.count];
-    if (exact.count) cands = exact; else if (soft.count) cands = soft;
-    NSUInteger hits = 0;
-    NSString *hit = nil;
-    time_t best = 0;
-    for (NSString *c in cands) {
-        if (![self anyQuery:c group:g0 diag:dg]) { [dg appendString:@" n"]; continue; }
-        [dg appendString:@" T"];
-        NSArray *dn = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:[c stringByAppendingPathComponent:@"Documents"] error:NULL];
-        [dg appendFormat:@" d=%lu:%@", (unsigned long)dn.count, [[dn subarrayWithRange:NSMakeRange(0, MIN(dn.count, 6))] componentsJoinedByString:@","]];
+        BOOL got = NO;
+        for (NSString *g in gs) { if (![self anyQuery:c group:g diag:dg]) continue; got = YES; gGood = g; break; }
+        if (!got) continue;
         NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[c stringByAppendingPathComponent:meta]];
         if (!md) continue;
         if (![md[@"MCMMetadataIdentifier"] isEqualToString:bundle]) continue;
-        struct stat st3;
-        time_t t = 0;
-        if (rel && lstat([[c stringByAppendingPathComponent:rel] fileSystemRepresentation], &st3) == 0) t = st3.st_mtime;
-        hits++;
-        if (!hit || t > best) { hit = c; best = t; }
-    }
-    if (hit) {
-        [dg appendFormat:@" HIT%lu t=%ld", (unsigned long)hits, (long)best];
-        if ([self anyQuery:hit group:g0 diag:dg]) {
-            NSString *why = [self probe:hit];
-            [dg appendFormat:@" p=%@", why ? why : @"W"];
-            if (!why) {
-                gGood = g0;
-                [[NSUserDefaults standardUserDefaults] setObject:hit forKey:[@"spRoot_" stringByAppendingString:bundle]];
-                gDiag = dg;
-                return hit;
-            }
+        NSString *why = [self probe:c];
+        if (!why) {
+            [[NSUserDefaults standardUserDefaults] setObject:c forKey:[@"spRoot_" stringByAppendingString:bundle]];
+            gDiag = dg;
+            return c;
         }
     }
     gDiag = dg;
