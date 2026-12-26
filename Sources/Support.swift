@@ -41,7 +41,7 @@ struct SupportView: View {
                 }
                 .buttonStyle(PressStyle())
             } else if supported == false {
-                Text("Supported: iOS 15.0-17.9, 18.0-18.9, 26.0-26.9")
+                Text("Supported: iOS 15.0 - 27.x")
                     .font(.system(size: 12)).foregroundColor(.gray)
                 Button { check() } label: {
                     Text("RETRY").font(.system(size: 14, weight: .heavy))

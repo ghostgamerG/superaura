@@ -1,4 +1,4 @@
-﻿import UIKit
+import UIKit
 import Darwin
 
 enum DeviceInfo {
@@ -14,7 +14,9 @@ enum DeviceInfo {
     static var ios: String { UIDevice.current.systemVersion }
 
     static var supported: Bool {
-        ranges.contains { within(ios, $0) }
+        let p = ios.split(separator: ".").map { Int($0) ?? 0 }
+        let major = p.first ?? 0
+        return major >= 15 && major <= 27
     }
 
     static let ranges: [(Int, Int, Int, Int)] = [(15, 0, 17, 9), (18, 0, 18, 9), (26, 0, 26, 9)]
