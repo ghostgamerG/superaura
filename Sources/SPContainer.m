@@ -87,6 +87,13 @@ static NSString *gGood = nil;
                 if (w) pr = ((id (*)(id, SEL, id))objc_msgSend)(w, @selector(applicationProxyForIdentifier:), bundle);
             }
         }
+        if (!pr) {
+            Class ws = NSClassFromString(@"LSApplicationWorkspace");
+            if (ws) {
+                id w = ((id (*)(id, SEL))objc_msgSend)((id)ws, @selector(defaultWorkspace));
+                if (w) pr = ((id (*)(id, SEL, id))objc_msgSend)(w, @selector(applicationProxyForIdentifier:), bundle);
+            }
+        }
         if (!pr) { [dg appendString:@" ls=noproxy"]; return nil; }
         NSURL *u = ((id (*)(id, SEL))objc_msgSend)(pr, @selector(dataContainerURL));
         if ([u isKindOfClass:[NSURL class]]) r = u.path;
