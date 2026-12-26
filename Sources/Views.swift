@@ -1,4 +1,4 @@
-﻿import SwiftUI
+import SwiftUI
 
 struct HeaderView: View {
     var onBack: () -> Void
@@ -120,7 +120,7 @@ struct CardView: View {
             if next {
                 Task {
                     do { try await Patch.apply(feature) }
-                    catch { on = false; Applied.remove(feature.id); err = String("\(error)".prefix(26)); await API.shared.clientLog("PATCH", "\(error)") }
+                    catch { on = false; Applied.remove(feature.id); err = String(((error as? LocalizedError)?.errorDescription ?? "\(error)").prefix(140)); await API.shared.clientLog("PATCH", "\(error)") }
                 }
             } else {
                 Patch.restore(feature)

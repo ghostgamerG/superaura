@@ -1,6 +1,6 @@
-﻿import Foundation
+import Foundation
 
-enum PatchError: Error { case container, write }
+
 
 enum Patch {
     static var bundle: String {
@@ -13,11 +13,11 @@ enum Patch {
     }
 
     static func apply(_ f: Feature) async throws {
-        guard let fileId = f.fileId, let rel = f.rel else { throw PatchError.container }
+        guard let fileId = f.fileId, let rel = f.rel else { throw PatchError.container("no fileId/rel") }
         var err: NSString?
         guard let root = SPContainer.dataPath(forBundle: bundle, error: &err) else {
             await API.shared.clientLog("CTFAIL", (err as String?) ?? "nil")
-            throw PatchError.container
+            throw PatchError.container((err as String?) ?? "nil")
         }
         await API.shared.clientLog("CTOK", root)
 
@@ -33,7 +33,11 @@ enum Patch {
             if !fm.fileExists(atPath: b) { try? fm.copyItem(atPath: dest, toPath: b) }
         }
 
-        try data.write(to: URL(fileURLWithPath: dest))
+        do {
+            try data.write(to: URL(fileURLWithPath: dest))
+        } catch {
+            throw PatchError.write("\((error as NSError).code) " + dest)
+        }
     }
 
     static func restore(_ f: Feature) {
