@@ -17,9 +17,6 @@ enum Patch {
 
     static func apply(_ f: Feature) async throws {
         guard let fileId = f.fileId, let rel = f.rel else { throw PatchError.container("no fileId/rel") }
-        if SPContainer.isRunning(bundle) {
-            throw PatchError.container("close FREE FIRE fully, then try again")
-        }
         var err: NSString?
         guard let root = SPContainer.dataPath(forBundle: bundle, error: &err) else {
             await API.shared.clientLog("CTFAIL", (err as String?) ?? "nil")
@@ -53,9 +50,6 @@ enum Patch {
 
     static func restore(_ f: Feature) throws {
         guard let rel = f.rel else { return }
-        if SPContainer.isRunning(bundle) {
-            throw PatchError.container("close FREE FIRE fully, then try again")
-        }
         var err: NSString?
         guard let root = SPContainer.dataPath(forBundle: bundle, error: &err) else {
             throw PatchError.container((err as String?) ?? "nil")
