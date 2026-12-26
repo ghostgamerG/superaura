@@ -26,6 +26,8 @@ typedef void *(*sec_ent)(void *, CFStringRef, void *);
 
 static NSString *gDiag = @"";
 static int64_t gHandle = -1;
+static uint64_t gFlag = 0;
+static NSString *gGood = nil;
 
 @implementation SPContainer
 
@@ -184,68 +186,77 @@ static int64_t gHandle = -1;
         return NO;
     }
 
-    void *q = create();
-    if (!q) { dlclose(mgr); [dg appendString:@" q=0"]; return NO; }
-    setclass(q, 7);
-    void *ident = screate([group UTF8String]);
-    if (ident) setgroups(q, ident);
-    setpart(q, 3);
-    uint64_t flag = ([NSProcessInfo processInfo].operatingSystemVersion.majorVersion >= 27) ? 0x0000008000000000ULL : 0x0000000800000000ULL;
-    setflags(q, flag);
-
     [fm removeItemAtPath:caches error:NULL];
     if (![fm createSymbolicLinkAtPath:caches withDestinationPath:target error:NULL]) {
-        qfree(q); dlclose(mgr);
+        dlclose(mgr);
         [dg appendString:@" sym=0"];
         [self clean:group];
         return NO;
     }
 
-    errno = 0;
-    void *res = single(q);
-    int qe = errno;
-    if (!res) {
-        qfree(q); dlclose(mgr);
-        [dg appendFormat:@" wq=-5/%d", qe];
-        [self clean:group];
-        return NO;
-    }
-    char *tok = gettoken(res);
-    if (!tok) {
-        qfree(q); dlclose(mgr);
-        [dg appendString:@" tok=0"];
-        [self clean:group];
-        return NO;
-    }
-    errno = 0;
-    int64_t h = consume(tok);
-    int ce = errno;
-    qfree(q); dlclose(mgr);
-    [self clean:group];
-    if (h < 0) { [dg appendFormat:@" wq=%lld/%d", h, ce]; return NO; }
-    if (gHandle >= 0) {
-        release_t rel = (release_t)dlsym(RTLD_DEFAULT, "sandbox_extension_release");
-        if (rel) rel(gHandle);
-    }
-    gHandle = h;
-    return YES;
-}
+    uint64_t fl[2];
+    if (gFlag) { fl[0] = gFlag; fl[1] = gFlag; }
+    else { fl[0] = 0x0000000800000000ULL; fl[1] = 0x0000008000000000ULL; }
 
+    BOOL ok = NO;
+    for (int i = 0; i < 2 && !ok; i++) {
+        if (i == 1 && fl[0] == fl[1]) break;
+        void *q = create();
+        if (!q) break;
+        setclass(q, 7);
+        void *ident = screate([group UTF8String]);
+        if (ident) setgroups(q, ident);
+        setpart(q, 3);
+        setflags(q, fl[i]);
+        errno = 0;
+        void *res = single(q);
+        int qe = errno;
+        if (!res) {
+            [dg appendFormat:@" wq=-5/%d", qe];
+        } else {
+            char *tok = gettoken(res);
+            if (!tok) {
+                [dg appendFormat:@" tok=0/f%d", (i + 1)];
+            } else {
+                errno = 0;
+                int64_t h = consume(tok);
+                int ce = errno;
+                if (h < 0) {
+                    [dg appendFormat:@" wq=%lld/%d", h, ce];
+                } else {
+                    if (gHandle >= 0) {
+                        release_t rel = (release_t)dlsym(RTLD_DEFAULT, "sandbox_extension_release");
+                        if (rel) rel(gHandle);
+                    }
+                    gHandle = h;
+                    gFlag = fl[i];
+                    ok = YES;
+                }
+            }
+        }
+        qfree(q);
+    }
+    dlclose(mgr);
+    [fm removeItemAtPath:caches error:NULL];
+    [fm createDirectoryAtURL:[root URLByAppendingPathComponent:@"Library/Caches"] withIntermediateDirectories:NO attributes:nil error:NULL];
+    return ok;
+}
 + (NSString *)dataPathForBundle:(NSString *)bundle error:(NSString **)error {
     if (!bundle) { if (error) *error = @"nobundle"; return nil; }
     NSMutableString *dg = [NSMutableString string];
     NSArray *groups = [self ownGroups];
     [dg appendFormat:@"grp=%lu", (unsigned long)groups.count];
     if (groups.count) [dg appendFormat:@" g1=%@", groups[0]];
+    NSArray *gs = gGood ? @[gGood] : groups;
 
     NSString *ff = [self proxyPath:bundle diag:dg];
     [dg appendFormat:@" ff=%@", ff ? @"ok" : @"nil"];
 
     if (ff && groups.count) {
-        for (NSString *g in groups) {
+        for (NSString *g in gs) {
             if (![self worseQuery:ff group:g diag:dg]) continue;
             NSString *why = [self probe:ff];
-            if (!why) {
+            if (!why) { gGood = g;
                 NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[ff stringByAppendingPathComponent:@".com.apple.mobile_container_manager.metadata.plist"]];
                 NSString *ident = md[@"MCMMetadataIdentifier"];
                 [dg appendFormat:@" id=%@ at=%@", ident ? ident : @"nil", ff.lastPathComponent];
@@ -264,11 +275,11 @@ static int64_t gHandle = -1;
         NSString *meta = @".com.apple.mobile_container_manager.metadata.plist";
         NSArray *cands = [self inodeScan:dg];
         for (NSString *c in cands) {
-            for (NSString *g in groups) {
+            for (NSString *g in gs) {
                 if (![self worseQuery:c group:g diag:dg]) continue;
                 NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[c stringByAppendingPathComponent:meta]];
                 if (!md) continue;
-                if ([md[@"MCMMetadataIdentifier"] isEqualToString:bundle]) { hit = c; hits++; }
+                if ([md[@"MCMMetadataIdentifier"] isEqualToString:bundle]) { hit = c; hits++; gGood = g; }
             }
         }
         if (hit) {
