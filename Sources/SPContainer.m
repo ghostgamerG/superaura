@@ -325,7 +325,8 @@ static NSString *gGood = nil;
 
 + (NSString *)leasePath:(NSString *)ident group:(NSString *)group cls:(int)cls fi:(int)fi diag:(NSMutableString *)dg {
     void *mgr = dlopen("/usr/lib/system/libsystem_containermanager.dylib", RTLD_NOW | RTLD_LOCAL);
-    if (!mgr) return nil;
+    void *xp = dlopen("/usr/lib/system/libxpc.dylib", RTLD_NOW);
+    if (!mgr || !xp) return nil;
     cq_create create = (cq_create)dlsym(mgr, "container_query_create");
     cq_setclass setclass = (cq_setclass)dlsym(mgr, "container_query_set_class");
     typedef void (*setids_t)(void *, void *);
@@ -344,8 +345,12 @@ static NSString *gGood = nil;
         void *q = create();
         if (q) {
             setclass(q, (uint64_t)cls);
+            arr_create ac = (arr_create)dlsym(xp, "xpc_array_create");
+            arr_append ap = (arr_append)dlsym(xp, "xpc_array_append_value");
+            void *arr = ac ? ac(NULL, 0) : NULL;
             void *i1 = screate([ident UTF8String]);
-            if (i1) setids(q, i1);
+            if (arr && i1 && ap) ap(arr, i1);
+            if (arr) setids(q, arr);
             void *g1 = screate([group UTF8String]);
             if (g1) setgroups(q, g1);
             if (fi == 1 && setflags) setflags(q, 0x0000000800000000ULL);
@@ -396,10 +401,10 @@ static NSString *gGood = nil;
     NSString *meta = @".com.apple.mobile_container_manager.metadata.plist";
     int classes[4] = {2, 1, 3, 7};
 
-    for (NSString *g in gs) {
-        for (int ci = 0; ci < 4; ci++) {
-            for (int fi = 0; fi < 3; fi++) {
-                NSString *p = [self leasePath:bundle group:g cls:classes[ci] fi:fi diag:dg];
+    NSString *g1 = gs.firstObject;
+    for (int ci = 0; ci < 4; ci++) {
+            for (int fi = 0; fi < 2; fi++) {
+                NSString *p = [self leasePath:bundle group:g1 cls:classes[ci] fi:fi diag:dg];
                 if (!p) continue;
                 NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[p stringByAppendingPathComponent:meta]];
                 NSString *id2 = md[@"MCMMetadataIdentifier"];
@@ -407,15 +412,13 @@ static NSString *gGood = nil;
                 if (id2 && ![id2 isEqualToString:bundle]) continue;
                 NSString *why = [self probe:p];
                 if (!why) {
-                    gGood = g;
+                    gGood = g1;
                     [[NSUserDefaults standardUserDefaults] setObject:p forKey:[@"spRoot_" stringByAppendingString:bundle]];
                     gDiag = dg;
                     return p;
                 }
                 [dg appendFormat:@" pr=%@", why];
             }
-        }
-        if (gGood) break;
     }
 
     NSString *cached = [self cachedRoot:bundle];
