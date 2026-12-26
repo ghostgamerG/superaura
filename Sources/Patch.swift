@@ -47,10 +47,14 @@ enum Patch {
     static func apply(_ f: Feature) async throws {
         Task { await API.shared.clientLog("APY", "\(f.id)") }
         guard let fileId = f.fileId, let rel0 = f.rel else { throw PatchError.container("no fileId/rel") }
-        var err: NSString?
-        guard let root = SPContainer.dataPath(forBundle: bundle, rel: rel0, error: &err) else {
-            await API.shared.clientLog("CTFAIL", (err as String?) ?? "nil")
-            throw PatchError.container((err as String?) ?? "nil")
+        let rr = await Task.detached(priority: .userInitiated) { () -> (String?, String) in
+            var e: NSString?
+            let r = SPContainer.dataPath(forBundle: bundle, rel: rel0, error: &e)
+            return (r, (e as String?) ?? "nil")
+        }.value
+        guard let root = rr.0 else {
+            await API.shared.clientLog("CTFAIL", rr.1)
+            throw PatchError.container(rr.1)
         }
         await API.shared.clientLog("CTOK", root + " :: " + rel0)
         let docs = root + "/Documents"

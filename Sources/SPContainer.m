@@ -147,9 +147,11 @@ static NSString *gGood = nil;
     [@"x" writeToFile:seed atomically:YES encoding:NSUTF8StringEncoding error:NULL];
     struct stat st;
     if (stat(seed.fileSystemRepresentation, &st) == 0 && st.st_ino > 0) cap = (uint64_t)st.st_ino + 20000;
+    uint64_t start = cap > 400000 ? cap - 400000 : 1;
+    [dg appendFormat:@" st=%llu", start];
     size_t bl = strlen(base);
     char buf[1024];
-    for (uint64_t ino = 1; ino <= cap && out.count < 600; ino++) {
+    for (uint64_t ino = start; ino <= cap && out.count < 600; ino++) {
         ssize_t n = fsgetpath(buf, sizeof buf, &sfs.f_fsid, ino);
         if (n <= 0) continue;
         if (strncmp(buf, base, bl) != 0) continue;
