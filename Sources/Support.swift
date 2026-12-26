@@ -1,8 +1,15 @@
-﻿import SwiftUI
+import SwiftUI
 
 struct SupportView: View {
     let onContinue: () -> Void
     @State private var supported: Bool? = nil
+
+    private var appVer: String {
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "-"
+    }
+    private var appBuild: String {
+        (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "-"
+    }
 
     var body: some View {
         VStack(spacing: 16) {
@@ -11,14 +18,15 @@ struct SupportView: View {
                 .font(.system(size: 64))
                 .foregroundColor(supported == true ? .green : .red)
                 .modifier(Pulse(color: supported == true ? .green : .red))
-            Text(supported == nil ? "CHECKING DEVICE" : (supported == true ? "DEVICE SUPPORTED" : "UNSUPPORTED DEVICE"))
+            Text(supported == nil ? "CHECKING VERSION" : (supported == true ? "VERSION VERIFIED" : "UNSUPPORTED VERSION"))
                 .font(.system(size: 19, weight: .heavy))
                 .foregroundColor(supported == nil ? .white : (supported == true ? .green : .red))
 
             VStack(spacing: 9) {
+                row("App", appVer + " (" + appBuild + ")")
                 row("Device", DeviceInfo.model)
                 row("iOS", DeviceInfo.ios)
-                row("Status", supported == nil ? "..." : (supported == true ? "VERIFIED" : "BLOCKED"))
+                row("Status", supported == nil ? "..." : (supported == true ? "OK" : "BLOCKED"))
             }
             .padding(14)
             .background(RoundedRectangle(cornerRadius: 18).fill(Color.black.opacity(0.7)))

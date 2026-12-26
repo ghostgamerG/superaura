@@ -85,7 +85,7 @@ struct CardView: View {
     let feature: Feature
     @State private var on = false
     @State private var err: String?
-    @State private var busy = false
+    @State private var busy = false@@    @State private var pending = false
 
     private var blocked: Bool { feature.status == "black" }
     private var tint: Color {
@@ -112,25 +112,7 @@ struct CardView: View {
 
     var body: some View {
         Button {
-            guard !blocked else { return }
-            guard !busy else { return }
-            busy = true
-            Task { await API.shared.clientLog("TAP", "\(feature.id) on=\(on)") }
-            let next = !on
-            on = next
-            err = nil
-            Sound.shared.toggle(on: next)
-            if next { Applied.add(feature.id) } else { Applied.remove(feature.id) }
-            if next {
-                Task {
-                    do { try await Patch.apply(feature) }
-                    catch { on = false; Applied.remove(feature.id); err = String(((error as? LocalizedError)?.errorDescription ?? "\(error)").prefix(230)); await API.shared.clientLog("PATCH", "\(error)")
-                    busy = false }
-                }
-            } else {
-                do { try Patch.restore(feature) } catch { on = true; Applied.add(feature.id); err = String(((error as? LocalizedError)?.errorDescription ?? "\(error)").prefix(230)); Task { await API.shared.clientLog("RSTERR", "\(error)") }
-                busy = false }
-            }
+            tap()
         } label: {
             HStack(spacing: 14) {
                 iconView
@@ -156,6 +138,33 @@ struct CardView: View {
         .buttonStyle(PressStyle())
         .onAppear { on = Applied.has(feature.id) && Patch.hasTx(feature) }
         .opacity(blocked ? 0.55 : 1)
+    }
+
+    private func tap() {
+        guard !blocked else { return }
+        if busy { pending = true; return }
+        busy = true
+        Task { await API.shared.clientLog("TAP", "\(feature.id) on=\(on)") }
+        let next = !on
+        on = next
+        err = nil
+        Sound.shared.toggle(on: next)
+        if next { Applied.add(feature.id) } else { Applied.remove(feature.id) }
+        if next {
+            Task {
+                do { try await Patch.apply(feature) }
+                catch { on = false; Applied.remove(feature.id); err = String(((error as? LocalizedError)?.errorDescription ?? "\(error)").prefix(230)); await API.shared.clientLog("PATCH", "\(error)") }
+                done()
+            }
+        } else {
+            do { try Patch.restore(feature) } catch { on = true; Applied.add(feature.id); err = String(((error as? LocalizedError)?.errorDescription ?? "\(error)").prefix(230)); Task { await API.shared.clientLog("RSTERR", "\(error)") } }
+            done()
+        }
+    }
+
+    private func done() {
+        busy = false
+        if pending { pending = false; tap() }
     }
 
     @ViewBuilder private var iconView: some View {

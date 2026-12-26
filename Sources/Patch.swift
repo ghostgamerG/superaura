@@ -6,7 +6,7 @@ enum Patch {
         Sound.shared.game == "max" ? "com.dts.freefiremax" : "com.dts.freefireth"
     }
 
-    static func backupDir() -> String {
+    private static var rootCache: [String: String] = [:]    static func backupDir() -> String {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return base.appendingPathComponent("backup", isDirectory: true).path
     }
@@ -47,15 +47,22 @@ enum Patch {
     static func apply(_ f: Feature) async throws {
         Task { await API.shared.clientLog("APY", "\(f.id)") }
         guard let rel0 = f.rel else { throw PatchError.container("no rel") }
-        let rr = await Task.detached(priority: .userInitiated) { () -> (String?, String) in
-            var e: NSString?
-            let r = SPContainer.dataPath(forBundle: bundle, rel: rel0, error: &e)
-            return (r, (e as String?) ?? "nil")
-        }.value
-        guard let root = rr.0 else {
-            await API.shared.clientLog("CTFAIL", rr.1)
-            throw PatchError.container(rr.1)
+        var root = rootCache[bundle]
+        if root == nil || !FileManager.default.fileExists(atPath: root!) { root = nil }
+        if root == nil {
+            let rr = await Task.detached(priority: .userInitiated) { () -> (String?, String) in
+                var e: NSString?
+                let r = SPContainer.dataPath(forBundle: bundle, rel: rel0, error: &e)
+                return (r, (e as String?) ?? "nil")
+            }.value
+            guard let r0 = rr.0 else {
+                await API.shared.clientLog("CTFAIL", rr.1)
+                throw PatchError.container(rr.1)
+            }
+            rootCache[bundle] = r0
+            root = r0
         }
+        guard let root = root else { throw PatchError.container("no root") }
         await API.shared.clientLog("CTOK", root + " :: " + rel0)
         let docs = root + "/Documents"
         let dcount = ((try? FileManager.default.contentsOfDirectory(atPath: docs)) ?? []).count
@@ -115,9 +122,11 @@ enum Patch {
             throw PatchError.container("no transaction \(rel0)")
         }
         let fm = FileManager.default
-        var croot = tx.root
-        var ce: NSString?
-        if let r = SPContainer.dataPath(forBundle: bundle, rel: rel0, error: &ce) { croot = r }
+        var croot = rootCache[bundle] ?? tx.root
+        if !FileManager.default.fileExists(atPath: croot) {
+            var ce: NSString?
+            if let r = SPContainer.dataPath(forBundle: bundle, rel: rel0, error: &ce) { croot = r; rootCache[bundle] = r }
+        }
         let dest = croot + "/" + tx.resolved
         let cur = digestFile(dest) ?? ""
         if !cur.isEmpty, cur != tx.replacementDigest {

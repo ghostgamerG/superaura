@@ -2,10 +2,11 @@ import SwiftUI
 
 struct AuthView: View {
     let onSuccess: () -> Void
-    @State private var key = ""
+    @State private var key = Session.key ?? ""
     @State private var progress = 0.0
     @State private var step = 0
     @State private var busy = false
+    @State private var armed = false
     @State private var error: String?
 
     private let labels = ["GATEWAY", "DEVICE AUTHENTICATING", "LICENSE"]
@@ -15,15 +16,14 @@ struct AuthView: View {
             Spacer()
 
             ZStack {
+                Circle().stroke(neon.opacity(0.2), lineWidth: 10)
                 Circle()
-                    .stroke(neon.opacity(0.2), lineWidth: 10)
-                Circle()
-                    .trim(from: 0, to: progress / 100)
+                    .trim(from: 0, to: min(progress, 100) / 100)
                     .stroke(error == nil ? neon : Color.red, style: StrokeStyle(lineWidth: 10, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .animation(.linear(duration: 0.1), value: progress)
                 VStack(spacing: 2) {
-                    Text("\(Int(progress))%").font(.system(size: 30, weight: .black)).monospacedDigit()
+                    Text("\(Int(min(progress, 100)))%").font(.system(size: 30, weight: .black)).monospacedDigit()
                     Text("SECURE STARTUP").font(.system(size: 9, weight: .bold)).foregroundColor(.gray)
                 }
             }
@@ -42,9 +42,10 @@ struct AuthView: View {
                 }
             }
 
-            if !busy {
+            if armed && !busy {
                 TextField("ENTER YOUR KEY", text: $key)
                     .autocorrectionDisabled()
+                    .textInputAutocapitalization(.characters)
                     .padding(16)
                     .background(RoundedRectangle(cornerRadius: 18).fill(Color.black.opacity(0.7)))
                     .overlay(RoundedRectangle(cornerRadius: 18).stroke(neon.opacity(0.35), lineWidth: 1))
@@ -54,25 +55,41 @@ struct AuthView: View {
                 Text(e).font(.system(size: 12)).foregroundColor(.red)
             }
 
-            Button {
-                guard !busy, key.count >= 8 else { return }
-                Task { await run() }
-            } label: {
-                Text(busy ? "VERIFYING" : (error == nil ? "VERIFY" : "RETRY"))
-                    .font(.system(size: 15, weight: .heavy))
-                    .frame(maxWidth: .infinity).padding(.vertical, 16)
-                    .background(RoundedRectangle(cornerRadius: 24)
-                        .fill(key.count >= 8 ? Color.purple.opacity(0.7) : Color.purple.opacity(0.25)))
-                    .overlay(RoundedRectangle(cornerRadius: 24)
-                        .stroke(LinearGradient(colors: [.orange, .red, neon], startPoint: .leading, endPoint: .trailing),
-                                lineWidth: 2))
+            if armed {
+                Button {
+                    guard !busy, key.count >= 8 else { return }
+                    Task { await run() }
+                } label: {
+                    Text(busy ? "VERIFYING" : (error == nil ? "VERIFY" : "RETRY"))
+                        .font(.system(size: 15, weight: .heavy))
+                        .frame(maxWidth: .infinity).padding(.vertical, 16)
+                        .background(RoundedRectangle(cornerRadius: 24)
+                            .fill(key.count >= 8 ? Color.purple.opacity(0.7) : Color.purple.opacity(0.25)))
+                        .overlay(RoundedRectangle(cornerRadius: 24)
+                            .stroke(LinearGradient(colors: [.orange, .red, neon], startPoint: .leading, endPoint: .trailing),
+                                    lineWidth: 2))
+                }
+                .buttonStyle(PressStyle())
+                .disabled(busy || key.count < 8)
             }
-            .buttonStyle(PressStyle())
-            .disabled(busy || key.count < 8)
 
             Spacer()
         }
         .padding(.horizontal, 24)
+        .onAppear { Task { await preflight() } }
+    }
+
+    func preflight() async {
+        guard !armed else { return }
+        error = nil
+        progress = 0
+        step = 0
+        for _ in 0..<30 {
+            try? await Task.sleep(nanoseconds: 20_000_000)
+            progress += 1
+        }
+        step = 1
+        armed = true
     }
 
     func state(_ i: Int) -> String {
@@ -90,20 +107,13 @@ struct AuthView: View {
     func run() async {
         error = nil
         busy = true
-        progress = 0
-        step = 0
-
-        for _ in 0..<30 {
-            try? await Task.sleep(nanoseconds: 18_000_000)
-            progress += 1
-        }
         step = 1
 
         do {
             let reply = try await API.shared.auth(key: key.trimmingCharacters(in: .whitespacesAndNewlines))
             for _ in 0..<40 {
-                try? await Task.sleep(nanoseconds: 14_000_000)
-                progress += 1
+                try? await Task.sleep(nanoseconds: 12_000_000)
+                progress += 1.5
             }
             step = 2
             let ms = (reply["expires_ts"] as? Double) ?? 0
@@ -115,21 +125,18 @@ struct AuthView: View {
             onSuccess()
         } catch APIError.network {
             busy = false
-            progress = 0
-            step = 0
+            progress = 30
             self.error = "NO CONNECTION"
         } catch let e as APIError {
             busy = false
-            progress = 0
-            step = 0
+            progress = 30
+            step = 1
             if case .http(_, let m) = e, !m.isEmpty { self.error = m } else { self.error = "COULD NOT VERIFY YOUR KEY" }
         } catch {
             busy = false
-            progress = 0
-            step = 0
+            progress = 30
+            step = 1
             self.error = "COULD NOT VERIFY YOUR KEY"
         }
     }
 }
-
-

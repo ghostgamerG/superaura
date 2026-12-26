@@ -30,7 +30,7 @@ struct RootView: View {
                     case .splash:
                         SplashView().transition(.opacity)
                     case .support:
-                        SupportView { withAnimation(.easeInOut(duration: 0.3)) { stage = Session.valid ? .game : .auth } }
+                        SupportView { withAnimation(.easeInOut(duration: 0.3)) { stage = .auth } }
                     case .auth:
                         AuthView { withAnimation(.easeInOut(duration: 0.3)) { stage = .game } }
                     case .game:
