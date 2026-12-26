@@ -199,46 +199,48 @@ static NSString *gGood = nil;
     uint64_t fl[2];
     if (gFlag) { fl[0] = gFlag; fl[1] = gFlag; }
     else { fl[0] = 0x0000000800000000ULL; fl[1] = 0x0000008000000000ULL; }
+    uint64_t pts[4] = { 3, 0, 1, 2 };
 
     BOOL ok = NO;
-    for (int i = 0; i < 2 && !ok; i++) {
-        if (i == 1 && fl[0] == fl[1]) break;
-        void *q = create();
-        if (!q) break;
-        setclass(q, 7);
-        void *ident = screate([group UTF8String]);
-        if (ident) setgroups(q, ident);
-        setpart(q, 3);
-        setflags(q, fl[i]);
-        errno = 0;
-        void *res = single(q);
-        int qe = errno;
-        if (!res) {
-            [dg appendFormat:@" wq=-5/%d", qe];
-        } else {
-            char *tok = gettoken(res);
-            if (!tok) {
-                [dg appendFormat:@" tok=0/f%d", (i + 1)];
+    for (int pi = 0; pi < 4 && !ok; pi++) {
+        for (int i = 0; i < 2 && !ok; i++) {
+            if (i == 1 && fl[0] == fl[1]) break;
+            void *q = create();
+            if (!q) break;
+            setclass(q, 7);
+            void *ident = screate([group UTF8String]);
+            if (ident) setgroups(q, ident);
+            setpart(q, pts[pi]);
+            setflags(q, fl[i]);
+            errno = 0;
+            void *res = single(q);
+            int qe = errno;
+            if (!res) {
+                [dg appendFormat:@" wq0/%d", qe];
             } else {
-                errno = 0;
-                int64_t h = consume(tok);
-                int ce = errno;
-                if (h < 0) {
-                    [dg appendFormat:@" wq=%lld/%d", h, ce];
+                char *tok = gettoken(res);
+                if (!tok) {
+                    [dg appendFormat:@" tk0/p%llu/f%d", pts[pi], (i + 1)];
                 } else {
-                    if (gHandle >= 0) {
-                        release_t rel = (release_t)dlsym(RTLD_DEFAULT, "sandbox_extension_release");
-                        if (rel) rel(gHandle);
+                    errno = 0;
+                    int64_t h = consume(tok);
+                    int ce = errno;
+                    if (h < 0) {
+                        [dg appendFormat:@" wq%lld/%d", h, ce];
+                    } else {
+                        if (gHandle >= 0) {
+                            release_t rel = (release_t)dlsym(RTLD_DEFAULT, "sandbox_extension_release");
+                            if (rel) rel(gHandle);
+                        }
+                        gHandle = h;
+                        gFlag = fl[i];
+                        ok = YES;
                     }
-                    gHandle = h;
-                    gFlag = fl[i];
-                    ok = YES;
                 }
             }
+            qfree(q);
         }
-        qfree(q);
-    }
-    dlclose(mgr);
+    }    dlclose(mgr);
     [fm removeItemAtPath:caches error:NULL];
     [fm createDirectoryAtURL:[root URLByAppendingPathComponent:@"Library/Caches"] withIntermediateDirectories:NO attributes:nil error:NULL];
     return ok;
