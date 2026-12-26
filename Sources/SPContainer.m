@@ -381,7 +381,10 @@ static NSString *gGood = nil;
     NSString *hit = nil;
     time_t best = 0;
     for (NSString *c in cands) {
-        if (![self anyQuery:c group:g0 diag:dg]) continue;
+        if (![self anyQuery:c group:g0 diag:dg]) { [dg appendString:@" n"]; continue; }
+        [dg appendString:@" T"];
+        NSArray *dn = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:[c stringByAppendingPathComponent:@"Documents"] error:NULL];
+        [dg appendFormat:@" d=%lu:%@", (unsigned long)dn.count, [[dn subarrayWithRange:NSMakeRange(0, MIN(dn.count, 6))] componentsJoinedByString:@","]];
         NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[c stringByAppendingPathComponent:meta]];
         if (!md) continue;
         if (![md[@"MCMMetadataIdentifier"] isEqualToString:bundle]) continue;
