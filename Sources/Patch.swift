@@ -46,7 +46,7 @@ enum Patch {
 
     static func apply(_ f: Feature) async throws {
         Task { await API.shared.clientLog("APY", "\(f.id)") }
-        guard let fileId = f.fileId, let rel0 = f.rel else { throw PatchError.container("no fileId/rel") }
+        guard let rel0 = f.rel else { throw PatchError.container("no rel") }
         let rr = await Task.detached(priority: .userInitiated) { () -> (String?, String) in
             var e: NSString?
             let r = SPContainer.dataPath(forBundle: bundle, rel: rel0, error: &e)
@@ -72,7 +72,7 @@ enum Patch {
         let pexists = FileManager.default.fileExists(atPath: parent)
         await API.shared.clientLog("PARENT", "\(pexists) \(dir)")
         let dest = root + "/" + rel
-        let data = try await API.shared.download(feature: fileId)
+        let data = try await API.shared.download(feature: f.id)
         let fm = FileManager.default
         try fm.createDirectory(atPath: (dest as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
         try fm.createDirectory(atPath: backupDir(), withIntermediateDirectories: true)
