@@ -10,7 +10,8 @@ struct RootView: View {
     @State private var groups: [[Feature]] = []
     @State private var err: String?
     @State private var pageList: [Page] = []
-    @State private var loaded = false@@    @Environment(\.scenePhase) private var phase
+    @State private var loaded = false
+    @Environment(\.scenePhase) private var phase
 
     private var splashBinding: Binding<Bool> {
         Binding(get: { stage == .splash }, set: { if !$0 { stage = .panel } })
