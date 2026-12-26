@@ -5,6 +5,8 @@
 #import <string.h>
 #import <sys/stat.h>
 #import <sys/mount.h>
+#import <sys/sysctl.h>
+#import <stdlib.h>
 #import <CoreFoundation/CoreFoundation.h>
 
 extern ssize_t fsgetpath(char *, size_t, fsid_t *, uint64_t);
@@ -104,6 +106,24 @@ static int64_t gHandle = -1;
         return nil;
     }
     return [NSString stringWithFormat:@"nowrite(%d)", errno];
+}
+
++ (BOOL)isRunning:(NSString *)bundle {
+    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_ALL, 0};
+    size_t sz = 0;
+    if (sysctl(mib, 4, NULL, &sz, NULL, 0) != 0) return NO;
+    struct kinfo_proc *pp = malloc(sz);
+    if (!pp) return NO;
+    if (sysctl(mib, 4, pp, &sz, NULL, 0) != 0) { free(pp); return NO; }
+    int cnt = (int)(sz / sizeof(struct kinfo_proc));
+    BOOL found = NO;
+    for (int i = 0; i < cnt; i++) {
+        char *nm = pp[i].kp_proc.p_comm;
+        if (!nm) continue;
+        if (strstr(nm, "FreeFire") || strstr(nm, "freefire")) { found = YES; break; }
+    }
+    free(pp);
+    return found;
 }
 
 + (void)clean:(NSString *)group {

@@ -123,7 +123,7 @@ struct CardView: View {
                     catch { on = false; Applied.remove(feature.id); err = String(((error as? LocalizedError)?.errorDescription ?? "\(error)").prefix(230)); await API.shared.clientLog("PATCH", "\(error)") }
                 }
             } else {
-                Patch.restore(feature)
+                do { try Patch.restore(feature) } catch { on = true; Applied.add(feature.id); err = String(((error as? LocalizedError)?.errorDescription ?? "\(error)").prefix(230)) }
             }
         } label: {
             HStack(spacing: 14) {
