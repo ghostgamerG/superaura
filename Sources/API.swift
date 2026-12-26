@@ -86,6 +86,7 @@ final class API {
         do {
             let (data, resp) = try await URLSession.shared.data(for: request(path, method: method, body: body))
             guard let http = resp as? HTTPURLResponse else { throw APIError.network }
+            if http.statusCode == 401 { await onUnauthorized() }
             if http.statusCode != 200 {
                 let msg = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["message"] as? String ?? ""
                 throw APIError.http(http.statusCode, msg)

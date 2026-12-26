@@ -53,6 +53,13 @@ struct RootView: View {
 
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .onReceive(NotificationCenter.default.publisher(for: .loggedOut)) { _ in
+            loaded = false
+            pageList = []
+            groups = []
+            selected = 0
+            withAnimation(.easeInOut(duration: 0.3)) { stage = .auth }
+        }
         .onAppear {
             Task { await API.shared.clientLog("ENT", EntCheck.summary()) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
