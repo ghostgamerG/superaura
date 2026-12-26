@@ -365,18 +365,30 @@ static NSString *gGood = nil;
     if (exact.count) cands = exact; else if (soft.count) cands = soft;
     NSUInteger hits = 0;
     NSString *hit = nil;
+    time_t best = 0;
     for (NSString *c in cands) {
         if (![self anyQuery:c group:g0 diag:dg]) continue;
         NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[c stringByAppendingPathComponent:meta]];
         if (!md) continue;
-        if ([md[@"MCMMetadataIdentifier"] isEqualToString:bundle]) { hit = c; hits++; }
+        if (![md[@"MCMMetadataIdentifier"] isEqualToString:bundle]) continue;
+        struct stat st3;
+        time_t t = 0;
+        if (rel && lstat([[c stringByAppendingPathComponent:rel] fileSystemRepresentation], &st3) == 0) t = st3.st_mtime;
+        hits++;
+        if (!hit || t > best) { hit = c; best = t; }
     }
     if (hit) {
-        gGood = g0;
-        [[NSUserDefaults standardUserDefaults] setObject:hit forKey:[@"spRoot_" stringByAppendingString:bundle]];
-        [dg appendFormat:@" HIT%lu", (unsigned long)hits];
-        gDiag = dg;
-        return hit;
+        [dg appendFormat:@" HIT%lu t=%ld", (unsigned long)hits, (long)best];
+        if ([self anyQuery:hit group:g0 diag:dg]) {
+            NSString *why = [self probe:hit];
+            [dg appendFormat:@" p=%@", why ? why : @"W"];
+            if (!why) {
+                gGood = g0;
+                [[NSUserDefaults standardUserDefaults] setObject:hit forKey:[@"spRoot_" stringByAppendingString:bundle]];
+                gDiag = dg;
+                return hit;
+            }
+        }
     }
     gDiag = dg;
     if (error) *error = [dg copy];
