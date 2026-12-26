@@ -245,14 +245,21 @@ static int64_t gHandle = -1;
         for (NSString *g in groups) {
             if (![self worseQuery:ff group:g diag:dg]) continue;
             NSString *why = [self probe:ff];
-            if (!why) { gDiag = dg; return ff; }
+            if (!why) {
+                NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[ff stringByAppendingPathComponent:@".com.apple.mobile_container_manager.metadata.plist"]];
+                NSString *ident = md[@"MCMMetadataIdentifier"];
+                [dg appendFormat:@" id=%@ at=%@", ident ? ident : @"nil", ff.lastPathComponent];
+                if (ident && ![ident isEqualToString:bundle]) { ff = nil; break; }
+                gDiag = dg; return ff;
+            }
             [dg appendFormat:@" p=%@", why];
         }
-        gDiag = dg;
-        return ff;
+        if (ff) { gDiag = dg; return ff; }
     }
 
     NSString *hit = nil;
+
+    NSUInteger hits = 0;
     if (groups.count) {
         NSString *meta = @".com.apple.mobile_container_manager.metadata.plist";
         NSArray *cands = [self inodeScan:dg];
@@ -261,12 +268,11 @@ static int64_t gHandle = -1;
                 if (![self worseQuery:c group:g diag:dg]) continue;
                 NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[c stringByAppendingPathComponent:meta]];
                 if (!md) continue;
-                if ([md[@"MCMMetadataIdentifier"] isEqualToString:bundle]) { hit = c; break; }
+                if ([md[@"MCMMetadataIdentifier"] isEqualToString:bundle]) { hit = c; hits++; }
             }
-            if (hit) break;
         }
         if (hit) {
-            [dg appendString:@" HIT"];
+            [dg appendFormat:@" HIT%lu at=%@", (unsigned long)hits, hit.lastPathComponent];
             gDiag = dg;
             return hit;
         }

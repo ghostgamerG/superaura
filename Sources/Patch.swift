@@ -15,6 +15,16 @@ enum Patch {
         SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined()
     }
 
+    static func digestFile(_ p: String) -> String? {
+        guard let d = try? Data(contentsOf: URL(fileURLWithPath: p)) else { return nil }
+        return digest(d)
+    }
+
+    static func hasTx(_ f: Feature) -> Bool {
+        guard let rel = f.rel else { return false }
+        return TxStore.find(bundle, rel) != nil
+    }
+
     static func apply(_ f: Feature) async throws {
         guard let fileId = f.fileId, let rel = f.rel else { throw PatchError.container("no fileId/rel") }
         var err: NSString?
@@ -22,18 +32,27 @@ enum Patch {
             await API.shared.clientLog("CTFAIL", (err as String?) ?? "nil")
             throw PatchError.container((err as String?) ?? "nil")
         }
-        await API.shared.clientLog("CTOK", root)
+        await API.shared.clientLog("CTOK", root + " :: " + rel)
 
         let dest = root + "/" + rel
         let data = try await API.shared.download(feature: fileId)
         let fm = FileManager.default
-        try fm.createDirectory(atPath: (dest as NSString).deletingLastPathComponent,
-                               withIntermediateDirectories: true)
+        try fm.createDirectory(atPath: (dest as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        try fm.createDirectory(atPath: backupDir(), withIntermediateDirectories: true)
 
-        let b = backupDir() + "/" + rel.replacingOccurrences(of: "/", with: "~")
-        try? fm.createDirectory(atPath: backupDir(), withIntermediateDirectories: true)
-        if fm.fileExists(atPath: dest), !fm.fileExists(atPath: b) {
-            try? fm.copyItem(atPath: dest, toPath: b)
+        let existing = TxStore.find(bundle, rel)
+        let bk = backupDir() + "/" + bundle + "__" + rel.replacingOccurrences(of: "/", with: "~")
+        var origDigest = existing?.originalDigest ?? ""
+        var origExisted = existing?.originalExisted ?? false
+
+        if existing == nil {
+            origExisted = fm.fileExists(atPath: dest)
+            if origExisted {
+                let orig = (try? Data(contentsOf: URL(fileURLWithPath: dest))) ?? Data()
+                origDigest = digest(orig)
+                try? fm.removeItem(atPath: bk)
+                try orig.write(to: URL(fileURLWithPath: bk))
+            }
         }
 
         do {
@@ -42,35 +61,40 @@ enum Patch {
             throw PatchError.write("\((error as NSError).code) \(rel)")
         }
 
-        let back = (try? Data(contentsOf: URL(fileURLWithPath: dest))) ?? Data()
-        if digest(back) != digest(data) {
-            throw PatchError.write("verify \(back.count)/\(data.count) \(rel)")
-        }
+        let back = digestFile(dest) ?? ""
+        if back != digest(data) { throw PatchError.write("verify \(rel)") }
+
+        TxStore.put(PatchTx(bundle: bundle, root: root, rel: rel, backup: bk,
+                            originalDigest: origDigest, replacementDigest: back,
+                            originalExisted: origExisted, createdAt: Date().timeIntervalSince1970))
     }
 
     static func restore(_ f: Feature) throws {
         guard let rel = f.rel else { return }
-        var err: NSString?
-        guard let root = SPContainer.dataPath(forBundle: bundle, error: &err) else {
-            throw PatchError.container((err as String?) ?? "nil")
+        guard let tx = TxStore.find(bundle, rel) else {
+            throw PatchError.container("no transaction \(rel)")
         }
-        let b = backupDir() + "/" + rel.replacingOccurrences(of: "/", with: "~")
-        let dest = root + "/" + rel
         let fm = FileManager.default
-        guard fm.fileExists(atPath: b) else {
-            throw PatchError.container("no backup \(rel)")
+        let dest = tx.root + "/" + rel
+        let cur = digestFile(dest) ?? ""
+        if !cur.isEmpty, cur != tx.replacementDigest {
+            throw PatchError.container("target changed, re-apply \(rel)")
         }
-        let want = (try? Data(contentsOf: URL(fileURLWithPath: b))) ?? Data()
-        try? fm.removeItem(atPath: dest)
-        do {
-            try fm.copyItem(atPath: b, toPath: dest)
-        } catch {
-            throw PatchError.write("restore \((error as NSError).code) \(rel)")
+        if tx.originalExisted {
+            let want = (try? Data(contentsOf: URL(fileURLWithPath: tx.backup))) ?? Data()
+            try? fm.removeItem(atPath: dest)
+            do {
+                try want.write(to: URL(fileURLWithPath: dest))
+            } catch {
+                throw PatchError.write("restore \((error as NSError).code) \(rel)")
+            }
+            if (digestFile(dest) ?? "") != tx.originalDigest {
+                throw PatchError.write("restore verify \(rel)")
+            }
+        } else {
+            try? fm.removeItem(atPath: dest)
         }
-        let back = (try? Data(contentsOf: URL(fileURLWithPath: dest))) ?? Data()
-        if digest(back) != digest(want) {
-            throw PatchError.write("restore verify \(rel)")
-        }
-        try? fm.removeItem(atPath: b)
+        try? fm.removeItem(atPath: tx.backup)
+        TxStore.drop(bundle, rel)
     }
 }
