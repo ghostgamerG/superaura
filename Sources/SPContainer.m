@@ -18,6 +18,7 @@ typedef void (*cq_part)(void *, uint64_t);
 typedef void (*cq_flags)(void *, uint64_t);
 typedef void *(*cq_single)(void *);
 typedef void (*cq_free)(void *);
+typedef char *(*co_path)(void *);
 typedef int64_t (*consume_t)(const char *);
 typedef int (*release_t)(int64_t);
 typedef void *(*str_create)(const char *);
