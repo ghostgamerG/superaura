@@ -65,7 +65,7 @@ struct RootView: View {
             if p == .active, stage == .panel { Task { await load() } }
         }
         .onAppear {
-            Task { await API.shared.clientLog("ENT", EntCheck.summary()) }
+            Task { await API.shared.clientLog("ENT", EntCheck.summary() + (Sec.jailbroken ? " JB" : " STOCK")) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
                 withAnimation(.easeInOut(duration: 0.4)) { stage = .support }
             }
@@ -75,7 +75,7 @@ struct RootView: View {
     @ViewBuilder private var panel: some View {
         if pageList.isEmpty {
             VStack(spacing: 12) {
-                if err == nil { ProgressView().tint(neon) }
+                if err == nil { ProgressView().progressViewStyle(CircularProgressViewStyle(tint: neon)) }
                 Text(err ?? "LOADING CONTROLS").font(.system(size: 13, weight: .bold)).foregroundColor(.gray)
                 if err != nil {
                     Button { Task { await load() } } label: {

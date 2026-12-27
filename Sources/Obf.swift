@@ -11,7 +11,7 @@ enum Obf {
     }
     static let brand = d("CWbBSbVkCmHeVL4=")
     static let ver = d("DHbDRaENH3exWtZqag==")
-    static let base = d("MkflfJR+dRzweZUldFTyeoYxNke/f48rKg==")
+    static let base = d("MkflfJR+dRzweZUl") + d("dFTyeoYxNke/f48rKg==")
     static let kUser = d("L0D0fqwhIw==")
     static let kHwid = d("MkT4aA==")
     static let kSound = d("KVzkYoMLNA==")

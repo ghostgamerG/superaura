@@ -37,6 +37,7 @@ struct PageView: View {
     let items: [Feature]
     let endDate: Date
     @State private var spin = 0.0
+    @State private var now = Date()
 
     var body: some View {
         VStack(spacing: 10) {
@@ -52,17 +53,16 @@ struct PageView: View {
                 .buttonStyle(PressStyle())
             }
 
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                HStack {
-                    Image(systemName: "clock").foregroundColor(neon).font(.title3)
-                    Text("TIME LEFT").font(.system(size: 13, weight: .bold))
-                    Spacer()
-                    Text(timeText(context.date)).font(.system(size: 15, weight: .bold)).monospacedDigit()
-                }
-                .padding(10)
-                .background(RoundedRectangle(cornerRadius: 16).fill(Color.black.opacity(0.7)))
-                .overlay(RoundedRectangle(cornerRadius: 16).stroke(neon.opacity(0.4)))
+            HStack {
+                Image(systemName: "clock").foregroundColor(neon).font(.title3)
+                Text("TIME LEFT").font(.system(size: 13, weight: .bold))
+                Spacer()
+                Text(timeText(now)).font(.system(size: 15, weight: .bold).monospacedDigit())
             }
+            .padding(10)
+            .background(RoundedRectangle(cornerRadius: 16).fill(Color.black.opacity(0.7)))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(neon.opacity(0.4)))
+            .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { now = $0 }
 
             ScrollView(showsIndicators: false) {
                 LazyVStack(spacing: 12) {
@@ -170,14 +170,7 @@ struct CardView: View {
 
     @ViewBuilder private var iconView: some View {
         if let h = feature.icon {
-            AsyncImage(url: API.shared.iconURL(h)) { img in
-                img.resizable().scaledToFill()
-            } placeholder: {
-                ProgressView().tint(neon)
-            }
-            .frame(width: 62, height: 68)
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(neon.opacity(0.5)))
+            RemoteIcon(url: API.shared.iconURL(h))
         } else {
             Image(systemName: "square.stack.3d.up.fill")
                 .font(.system(size: 28)).foregroundColor(neon)

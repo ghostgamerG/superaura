@@ -1,4 +1,4 @@
-﻿import Foundation
+import Foundation
 
 struct Feature: Identifiable {
     let id: String

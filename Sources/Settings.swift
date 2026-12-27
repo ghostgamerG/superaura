@@ -1,11 +1,11 @@
-﻿import SwiftUI
+import SwiftUI
 
 extension Notification.Name {
     static let loggedOut = Notification.Name("loggedOut")
 }
 
 struct SettingsView: View {
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.presentationMode) private var pm
     @State private var sound = Sound.shared.enabled
     @State private var game = Sound.shared.game
     @State private var busy = false
@@ -28,7 +28,7 @@ struct SettingsView: View {
                 HStack {
                     Text("SETTINGS").font(.system(size: 20, weight: .heavy))
                     Spacer()
-                    Button { dismiss() } label: {
+                    Button { pm.wrappedValue.dismiss() } label: {
                         Image(systemName: "xmark").foregroundColor(.white)
                             .padding(9).overlay(Circle().stroke(neon.opacity(0.6)))
                     }
@@ -40,7 +40,7 @@ struct SettingsView: View {
                             Image(systemName: "speaker.wave.2.fill").foregroundColor(neon)
                             Text("Sound").font(.system(size: 15, weight: .semibold))
                             Spacer()
-                            Toggle("", isOn: $sound).labelsHidden().tint(neon)
+                            Toggle("", isOn: $sound).labelsHidden().toggleStyle(SwitchToggleStyle(tint: neon))
                                 .onChange(of: sound) { v in Sound.shared.enabled = v }
                         }
                     }
@@ -91,7 +91,7 @@ struct SettingsView: View {
                     Button {
                         Session.clear()
                         NotificationCenter.default.post(name: .loggedOut, object: nil)
-                        dismiss()
+                        pm.wrappedValue.dismiss()
                     } label: {
                         HStack {
                             Image(systemName: "rectangle.portrait.and.arrow.right").foregroundColor(.red)

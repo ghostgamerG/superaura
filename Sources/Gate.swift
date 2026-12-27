@@ -21,9 +21,9 @@ struct AuthView: View {
                     .trim(from: 0, to: min(progress, 100) / 100)
                     .stroke(error == nil ? neon : Color.red, style: StrokeStyle(lineWidth: 10, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .animation(.linear(duration: 0.1), value: progress)
+                    .animation(.linear(duration: 0.1))
                 VStack(spacing: 2) {
-                    Text("\(Int(min(progress, 100)))%").font(.system(size: 30, weight: .black)).monospacedDigit()
+                    Text("\(Int(min(progress, 100)))%").font(.system(size: 30, weight: .black).monospacedDigit())
                     Text("SECURE STARTUP").font(.system(size: 9, weight: .bold)).foregroundColor(.gray)
                 }
             }

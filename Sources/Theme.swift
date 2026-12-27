@@ -1,4 +1,4 @@
-﻿import SwiftUI
+import SwiftUI
 
 let neon = Color(red: 0.80, green: 0.25, blue: 1.0)
 
@@ -8,7 +8,7 @@ struct Pulse: ViewModifier {
     func body(content: Content) -> some View {
         content
             .shadow(color: color.opacity(on ? 0.95 : 0.3), radius: on ? 10 : 3)
-            .animation(.easeInOut(duration: 1.3).repeatForever(autoreverses: true), value: on)
+            .animation(.easeInOut(duration: 1.3).repeatForever(autoreverses: true))
             .onAppear { on = true }
     }
 }
@@ -17,7 +17,7 @@ struct PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.95 : 1)
-            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
+            .animation(.spring(response: 0.25, dampingFraction: 0.6))
     }
 }
 

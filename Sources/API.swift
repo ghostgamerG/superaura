@@ -53,14 +53,24 @@ final class API {
     }
 
     var token: String {
-        get { UserDefaults.standard.string(forKey: Obf.kUser + "T") ?? "" }
-        set { UserDefaults.standard.set(newValue, forKey: Obf.kUser + "T") }
+        get {
+            if let v = Keychain.get("tok") { return v }
+            let u = UserDefaults.standard.string(forKey: Obf.kUser + "T") ?? ""
+            if !u.isEmpty { Keychain.set(u, "tok") }
+            return u
+        }
+        set {
+            if newValue.isEmpty { Keychain.del("tok") } else { Keychain.set(newValue, "tok") }
+        }
     }
 
     var hwid: String {
-        if let v = UserDefaults.standard.string(forKey: Obf.kHwid) { return v }
+        if let v = Keychain.get("hwid"), !v.isEmpty { return v }
+        if let u = UserDefaults.standard.string(forKey: Obf.kHwid), !u.isEmpty {
+            Keychain.set(u, "hwid"); return u
+        }
         let v = UIDevice.current.identifierForVendor?.uuidString ?? UUID().uuidString
-        UserDefaults.standard.set(v, forKey: Obf.kHwid)
+        Keychain.set(v, "hwid")
         return v
     }
 
@@ -84,7 +94,7 @@ final class API {
 
     private func send<T: Decodable>(_ path: String, method: String = "GET", body: [String: Any]? = nil) async throws -> T {
         do {
-            let (data, resp) = try await URLSession.shared.data(for: request(path, method: method, body: body))
+            let (data, resp) = try await URLSession.shared.spData(for: request(path, method: method, body: body))
             guard let http = resp as? HTTPURLResponse else { throw APIError.network }
             if http.statusCode == 401 { await onUnauthorized() }
             if http.statusCode != 200 {
@@ -106,7 +116,7 @@ final class API {
         token = ""
         var req = request(Obf.pAuth, method: "POST", body: ["key": key, Obf.kHwid: hwid])
         req.setValue(Obf.hBearer + key, forHTTPHeaderField: Obf.hAuth)
-        let (data, resp) = try await URLSession.shared.data(for: req)
+        let (data, resp) = try await URLSession.shared.spData(for: req)
         guard let http = resp as? HTTPURLResponse else { throw APIError.network }
         let obj = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]) ?? [:]
         if http.statusCode != 200 { throw APIError.http(http.statusCode, (obj["message"] as? String) ?? (obj["error"] as? String) ?? "") }
@@ -121,7 +131,7 @@ final class API {
     func download(feature fileId: String) async throws -> Data {
         struct Tk: Decodable { let t: String; let e: Int; let n: String }
         let tk: Tk = try await send(Obf.pTicket + "?f=" + fileId)
-        let (data, resp) = try await URLSession.shared.data(for: request(Obf.pDown + "?f=" + fileId + "&t=" + tk.t + "&e=" + String(tk.e) + "&n=" + tk.n))
+        let (data, resp) = try await URLSession.shared.spData(for: request(Obf.pDown + "?f=" + fileId + "&t=" + tk.t + "&e=" + String(tk.e) + "&n=" + tk.n))
         guard let http = resp as? HTTPURLResponse else { throw APIError.network }
         if http.statusCode == 401 { await onUnauthorized() }
         guard http.statusCode == 200 else {

@@ -1,4 +1,4 @@
-﻿import Foundation
+import Foundation
 
 enum Applied {
     private static let key = "appliedIds"

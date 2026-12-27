@@ -69,3 +69,39 @@ struct SupportView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { supported = DeviceInfo.supported }
     }
 }
+extension URLSession {
+    func spData(for req: URLRequest) async throws -> (Data, URLResponse) {
+        if #available(iOS 15.0, *) { return try await data(for: req) }
+        return try await withCheckedThrowingContinuation { c in
+            dataTask(with: req) { d, r, e in
+                if let e = e { c.resume(throwing: e) }
+                else if let r = r { c.resume(returning: (d ?? Data(), r)) }
+                else { c.resume(throwing: URLError(.unknown)) }
+            }.resume()
+        }
+    }
+}
+
+struct RemoteIcon: View {
+    let url: URL
+    @State private var data: Data?
+    var body: some View {
+        Group {
+            if let d = data, let ui = UIImage(data: d) {
+                Image(uiImage: ui).resizable().scaledToFill()
+            } else {
+                ProgressView().progressViewStyle(CircularProgressViewStyle(tint: neon))
+            }
+        }
+        .frame(width: 62, height: 68)
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(neon.opacity(0.5)))
+        .onAppear { Task { await load() } }
+    }
+    private func load() async {
+        guard data == nil else { return }
+        guard let (d, r) = try? await URLSession.shared.spData(for: URLRequest(url: url)),
+              (r as? HTTPURLResponse)?.statusCode == 200 else { return }
+        await MainActor.run { data = d }
+    }
+}
