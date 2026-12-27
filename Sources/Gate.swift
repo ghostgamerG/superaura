@@ -131,7 +131,7 @@ struct AuthView: View {
             busy = false
             progress = 30
             step = 1
-            if case .http(_, let m) = e, !m.isEmpty { self.error = m } else { self.error = "COULD NOT VERIFY YOUR KEY" }
+            if case .http(let c, let m) = e { self.error = c == 426 ? "UPDATE REQUIRED - INSTALL THE NEW BUILD" : (m.isEmpty ? "COULD NOT VERIFY YOUR KEY" : m) } else { self.error = "COULD NOT VERIFY YOUR KEY" }
         } catch {
             busy = false
             progress = 30

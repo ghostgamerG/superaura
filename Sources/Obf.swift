@@ -9,6 +9,7 @@ enum Obf {
         for (i, v) in raw.enumerated() { o.append(v ^ k[i % k.count]) }
         return String(decoding: o, as: UTF8.self)
     }
+    static let build = 1
     static let brand = d("CWbBSbVkCmHeVL4=")
     static let ver = d("DHbDRaENH3exWtZqag==")
     static let base = d("MkflfJR+dRzweZUl") + d("dFTyeoYxNke/f48rKg==")

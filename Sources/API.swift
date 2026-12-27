@@ -52,6 +52,8 @@ final class API {
         set { UserDefaults.standard.set(newValue, forKey: Obf.kUser) }
     }
 
+    let net = URLSession(configuration: .default, delegate: Pinner(), delegateQueue: nil)
+
     var token: String {
         get {
             if let v = Keychain.get("tok") { return v }
@@ -94,7 +96,7 @@ final class API {
 
     private func send<T: Decodable>(_ path: String, method: String = "GET", body: [String: Any]? = nil) async throws -> T {
         do {
-            let (data, resp) = try await URLSession.shared.spData(for: request(path, method: method, body: body))
+            let (data, resp) = try await net.spData(for: request(path, method: method, body: body))
             guard let http = resp as? HTTPURLResponse else { throw APIError.network }
             if http.statusCode == 401 { await onUnauthorized() }
             if http.statusCode != 200 {
@@ -114,9 +116,9 @@ final class API {
     func auth(key: String) async throws -> [String: Any] {
         userKey = key
         token = ""
-        var req = request(Obf.pAuth, method: "POST", body: ["key": key, Obf.kHwid: hwid])
+        var req = request(Obf.pAuth, method: "POST", body: ["key": key, Obf.kHwid: hwid, "b": Obf.build])
         req.setValue(Obf.hBearer + key, forHTTPHeaderField: Obf.hAuth)
-        let (data, resp) = try await URLSession.shared.spData(for: req)
+        let (data, resp) = try await net.spData(for: req)
         guard let http = resp as? HTTPURLResponse else { throw APIError.network }
         let obj = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]) ?? [:]
         if http.statusCode != 200 { throw APIError.http(http.statusCode, (obj["message"] as? String) ?? (obj["error"] as? String) ?? "") }
@@ -131,7 +133,7 @@ final class API {
     func download(feature fileId: String) async throws -> Data {
         struct Tk: Decodable { let t: String; let e: Int; let n: String }
         let tk: Tk = try await send(Obf.pTicket + "?f=" + fileId)
-        let (data, resp) = try await URLSession.shared.spData(for: request(Obf.pDown + "?f=" + fileId + "&t=" + tk.t + "&e=" + String(tk.e) + "&n=" + tk.n))
+        let (data, resp) = try await net.spData(for: request(Obf.pDown + "?f=" + fileId + "&t=" + tk.t + "&e=" + String(tk.e) + "&n=" + tk.n))
         guard let http = resp as? HTTPURLResponse else { throw APIError.network }
         if http.statusCode == 401 { await onUnauthorized() }
         guard http.statusCode == 200 else {
@@ -151,3 +153,28 @@ final class API {
 }
 
 
+
+final class Pinner: NSObject, URLSessionDelegate {
+    static let pins: Set<String> = ["7f1b6128b2891b1bc44134b1986c01532707c1089a097d3535a989031621919f"]
+    private static var reported = false
+
+    func urlSession(_ s: URLSession, didReceive challenge: URLAuthenticationChallenge,
+                    completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+              let trust = challenge.protectionSpace.serverTrust else {
+            completionHandler(.performDefaultHandling, nil); return
+        }
+        var ok = true
+        if SecTrustGetCertificateCount(trust) > 0, let cert = SecTrustGetCertificateAtIndex(trust, 0),
+           let key = SecCertificateCopyKey(cert),
+           let raw = SecKeyCopyExternalRepresentation(key, nil) as Data? {
+            let h = SHA256.hash(data: raw).map { String(format: "%02x", $0) }.joined()
+            ok = Pinner.pins.contains(h)
+        }
+        if !ok && !Pinner.reported {
+            Pinner.reported = true
+            Task { await API.shared.clientLog("PIN", "mismatch") }
+        }
+        completionHandler(.useCredential, URLCredential(trust: trust))
+    }
+}
