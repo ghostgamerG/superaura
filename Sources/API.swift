@@ -119,7 +119,9 @@ final class API {
     }
 
     func download(feature fileId: String) async throws -> Data {
-        let (data, resp) = try await URLSession.shared.data(for: request(Obf.pDown + "?f=" + fileId))
+        struct Tk: Decodable { let t: String; let e: Int }
+        let tk: Tk = try await send(Obf.pTicket + "?f=" + fileId)
+        let (data, resp) = try await URLSession.shared.data(for: request(Obf.pDown + "?f=" + fileId + "&t=" + tk.t + "&e=" + String(tk.e)))
         guard let http = resp as? HTTPURLResponse else { throw APIError.network }
         if http.statusCode == 401 { await onUnauthorized() }
         guard http.statusCode == 200 else {

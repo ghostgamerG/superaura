@@ -1,4 +1,4 @@
-﻿import Foundation
+import Foundation
 
 enum Obf {
     private static let k: [UInt8] = [0x5A, 0x33, 0x91, 0x0C, 0xE7, 0x44]
@@ -28,6 +28,7 @@ enum Obf {
     static let pReset = d("dVLhZcg2P0D0eMovP0o=")
     static let pDown = d("dVLhZcggNUT/YIglPmz8Y4M=")
     static let pLog = d("dVLhZcgnNlr0YpMbNlz2")
+    static let pTicket = d("dVLhZcgwM1D6aZM=")
     static let pArt = d("dVLhZcglKEfmY5Uv")
 }
 
