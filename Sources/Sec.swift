@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import MachO
 
 enum Sec {
     static var jailbroken: Bool {

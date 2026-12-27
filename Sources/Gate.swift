@@ -44,8 +44,8 @@ struct AuthView: View {
 
             if armed && !busy {
                 TextField("ENTER YOUR KEY", text: $key)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.characters)
+                    .disableAutocorrection(true)
+                    .autocapitalization(.allCharacters)
                     .padding(16)
                     .background(RoundedRectangle(cornerRadius: 18).fill(Color.black.opacity(0.7)))
                     .overlay(RoundedRectangle(cornerRadius: 18).stroke(neon.opacity(0.35), lineWidth: 1))
