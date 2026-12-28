@@ -23,7 +23,7 @@ struct SettingsView: View {
             AppBackground()
             VStack(spacing: 17) {
                 HStack {
-                    Text("SETTINGS").font(.system(size: 20, weight: .heavy)).tracking(0.8).foregroundColor(.white)
+                    Text("SETTINGS").font(.system(size: 20, weight: .heavy).tracking(0.8)).foregroundColor(.white)
                     Spacer()
                     Button { pm.wrappedValue.dismiss() } label: {
                         Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundColor(iceBlue).frame(width: 36, height: 36).liquidGlass(18)
@@ -85,7 +85,7 @@ struct SettingsView: View {
                     }.buttonStyle(PressStyle())
                 }.liquidGlass(19)
                 Spacer()
-                Text("SUPER PROXY  v1.0").font(.system(size: 11, weight: .medium)).tracking(1.2).foregroundColor(.white.opacity(0.42))
+                Text("SUPER PROXY  v1.0").font(.system(size: 11, weight: .medium).tracking(1.2)).foregroundColor(.white.opacity(0.42))
             }.padding(18)
         }.preferredColorScheme(.dark)
     }

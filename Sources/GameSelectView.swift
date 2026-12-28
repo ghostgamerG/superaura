@@ -13,8 +13,8 @@ struct GameSelectView: View {
                     Image(systemName: "crown.fill").font(.system(size: 58)).foregroundColor(iceBlue).modifier(Pulse(color: neon))
                 }
                 (Text("SUPER ").foregroundColor(.white) + Text("PROXY").foregroundColor(iceBlue))
-                    .font(.system(size: 32, weight: .black)).italic().tracking(-0.8)
-                Text(UI.shared.tagline).font(.system(size: 10, weight: .bold)).tracking(4.5).foregroundColor(iceBlue.opacity(0.8))
+                    .font(.system(size: 32, weight: .black).tracking(-0.8)).italic()
+                Text(UI.shared.tagline).font(.system(size: 10, weight: .bold).tracking(4.5)).foregroundColor(iceBlue.opacity(0.8))
                 VStack(spacing: 7) {
                     HStack(spacing: 7) {
                         Image(systemName: "gamecontroller.fill").foregroundColor(neon)
@@ -29,7 +29,7 @@ struct GameSelectView: View {
                 Spacer(minLength: 15)
                 HStack(spacing: 10) {
                     Capsule().fill(neon.opacity(0.7)).frame(width: 34, height: 1)
-                    Text(UI.shared.footer).font(.system(size: 9, weight: .bold)).tracking(3.4).foregroundColor(iceBlue.opacity(0.78))
+                    Text(UI.shared.footer).font(.system(size: 9, weight: .bold).tracking(3.4)).foregroundColor(iceBlue.opacity(0.78))
                     Capsule().fill(neon.opacity(0.7)).frame(width: 34, height: 1)
                 }.padding(.bottom, 12)
             }

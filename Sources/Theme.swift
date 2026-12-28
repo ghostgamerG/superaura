@@ -69,8 +69,7 @@ struct Badge: View {
     let color: Color
     var body: some View {
         Text(text)
-            .font(.system(size: 10, weight: .bold))
-            .tracking(0.35)
+            .font(.system(size: 10, weight: .bold).tracking(0.35))
             .padding(.horizontal, 9).padding(.vertical, 4)
             .background(Capsule().fill(color.opacity(0.2)))
             .overlay(Capsule().stroke(color.opacity(0.55), lineWidth: 0.8))

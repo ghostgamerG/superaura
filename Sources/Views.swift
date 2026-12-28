@@ -13,7 +13,7 @@ struct HeaderView: View {
             VStack(spacing: 5) {
                 Text(UI.shared.brand).foregroundColor(iceBlue).font(.system(size: 23, weight: .black)).italic().tracking(-0.5)
                     .onLongPressGesture { onSettings() }
-                Label(Obf.ver, systemImage: "checkmark.shield.fill").font(.system(size: 10, weight: .bold)).tracking(0.5)
+                Label(Obf.ver, systemImage: "checkmark.shield.fill").font(.system(size: 10, weight: .bold).tracking(0.5))
                     .padding(.horizontal, 12).padding(.vertical, 5).liquidGlass(14)
             }
             Spacer(minLength: 4)
@@ -35,7 +35,7 @@ struct PageView: View {
         VStack(spacing: 12) {
             HStack(spacing: 9) {
                 Image(systemName: page.titleIcon).foregroundColor(iceBlue).font(.system(size: 21, weight: .semibold))
-                Text(page.title).font(.system(size: 19, weight: .heavy)).tracking(0.3)
+                Text(page.title).font(.system(size: 19, weight: .heavy).tracking(0.3))
                 Spacer()
                 Button { withAnimation(.easeInOut(duration: 0.7)) { spin += 360 } } label: {
                     Image(systemName: "arrow.clockwise").foregroundColor(iceBlue).rotationEffect(.degrees(spin))
@@ -44,9 +44,9 @@ struct PageView: View {
             }
             HStack(spacing: 9) {
                 Image(systemName: "clock.fill").foregroundColor(iceBlue).font(.system(size: 15))
-                Text("TIME LEFT").font(.system(size: 11, weight: .heavy)).tracking(0.8)
+                Text("TIME LEFT").font(.system(size: 11, weight: .heavy).tracking(0.8))
                 Spacer()
-                Text(timeText(now)).font(.system(size: 14, weight: .bold, design: .monospaced)).monospacedDigit()
+                Text(timeText(now)).font(.system(size: 14, weight: .bold, design: .monospaced).monospacedDigit())
             }
             .padding(.horizontal, 14).padding(.vertical, 12).liquidGlass(17)
             .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { now = $0 }
@@ -90,7 +90,7 @@ struct CardView: View {
                         Badge(text: statusText, color: statusColor)
                     }
                     Text(err ?? (on ? UI.shared.applied.uppercased() : UI.shared.standby))
-                        .font(.system(size: 9, weight: .heavy)).tracking(0.45)
+                        .font(.system(size: 9, weight: .heavy).tracking(0.45))
                         .foregroundColor(err == nil ? (on ? iceBlue : .white.opacity(0.55)) : .red)
                 }
                 Spacer(minLength: 4)
@@ -160,10 +160,10 @@ struct SplashView: View {
             Spacer()
             Image(systemName: "bolt.fill").font(.system(size: 76, weight: .bold)).foregroundColor(iceBlue).modifier(Pulse(color: neon))
             (Text("SUPER ").foregroundColor(.white) + Text("PROXY").foregroundColor(iceBlue))
-                .font(.system(size: 35, weight: .black)).italic().tracking(-0.8).modifier(Pulse(color: neon))
+                .font(.system(size: 35, weight: .black).tracking(-0.8)).italic().modifier(Pulse(color: neon))
             Label(Obf.ver, systemImage: "checkmark.shield.fill").font(.system(size: 13, weight: .heavy)).foregroundColor(iceBlue)
                 .padding(.horizontal, 14).padding(.vertical, 7).liquidGlass(18)
-            Text(UI.shared.tagline).font(.system(size: 10, weight: .bold)).tracking(4).foregroundColor(.white.opacity(0.7)).padding(.top, 5)
+            Text(UI.shared.tagline).font(.system(size: 10, weight: .bold).tracking(4)).foregroundColor(.white.opacity(0.7)).padding(.top, 5)
             Spacer()
         }
         .scaleEffect(shown ? 1 : 0.94).opacity(shown ? 1 : 0)
@@ -184,17 +184,17 @@ struct TabBar: View {
                 } label: {
                     VStack(spacing: 5) {
                         Image(systemName: pages[i].tabIcon).font(.system(size: 18, weight: .semibold)).frame(height: 22)
-                        Text(pages[i].tab).font(.system(size: 8, weight: .heavy)).tracking(0.2)
+                        Text(pages[i].tab).font(.system(size: 8, weight: .heavy).tracking(0.2))
                     }
                     .foregroundColor(selected == i ? .white : .white.opacity(0.68))
                     .frame(maxWidth: .infinity, minHeight: 51)
-                    .background {
+                    .background(Group {
                         if selected == i {
                             RoundedRectangle(cornerRadius: 15).fill(LinearGradient(colors: [neon.opacity(0.58), Color.blue.opacity(0.28)], startPoint: .topLeading, endPoint: .bottomTrailing))
                                 .overlay(RoundedRectangle(cornerRadius: 15).stroke(iceBlue.opacity(0.65), lineWidth: 0.8))
                                 .matchedGeometryEffect(id: "tab", in: highlight)
                         }
-                    }
+                    })
                 }.buttonStyle(PressStyle())
             }
         }
