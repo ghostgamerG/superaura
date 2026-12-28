@@ -18,7 +18,7 @@ struct HeaderView: View {
             }
             Spacer(minLength: 4)
             Image(systemName: "bolt.fill").font(.system(size: 25, weight: .bold)).foregroundColor(iceBlue)
-                .frame(width: 43, height: 42).modifier(Pulse(color: neon))
+                .frame(width: 43, height: 42).shadow(color: neon.opacity(0.2), radius: 8)
         }
         .padding(.top, 3)
     }

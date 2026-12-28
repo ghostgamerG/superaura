@@ -66,6 +66,7 @@ extension URLSession {
 struct RemoteIcon: View {
     let url: URL
     @State private var data: Data?
+    private static var cache: [String: Data] = [:]
     var body: some View {
         Group {
             if let d = data, let ui = UIImage(data: d) { Image(uiImage: ui).resizable().scaledToFill() }
@@ -76,8 +77,10 @@ struct RemoteIcon: View {
         .onAppear { Task { await load() } }
     }
     private func load() async {
+        if let c = RemoteIcon.cache[url.absoluteString] { data = c; return }
         guard data == nil else { return }
         guard let (d, r) = try? await URLSession.shared.spData(for: URLRequest(url: url)), (r as? HTTPURLResponse)?.statusCode == 200 else { return }
+        RemoteIcon.cache[url.absoluteString] = d
         await MainActor.run { data = d }
     }
 }

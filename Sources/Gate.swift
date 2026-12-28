@@ -20,11 +20,11 @@ struct AuthView: View {
                     .rotationEffect(.degrees(-90)).animation(.linear(duration: 0.1))
                 Circle().stroke(neon.opacity(0.12), lineWidth: 1).padding(18)
                 VStack(spacing: 3) {
-                    Text("\(Int(min(progress, 100)))%").font(.system(size: 32, weight: .black, design: .rounded).monospacedDigit()).foregroundColor(.white)
+                    Text("\(Int(min(progress, 100)))%").font(.system(size: 32, weight: .black, design: .rounded).monospacedDigit()).foregroundColor(.white).animation(nil)
                     Text("SECURE STARTUP").font(.system(size: 9, weight: .heavy)).kern(1.1).foregroundColor(iceBlue)
                 }
             }
-            .frame(width: 164, height: 164).modifier(Pulse(color: neon))
+            .frame(width: 164, height: 164).shadow(color: neon.opacity(0.22), radius: 12)
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(labels.indices, id: \.self) { i in
                     HStack(spacing: 10) {

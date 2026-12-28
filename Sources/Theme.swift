@@ -9,8 +9,8 @@ struct AppBackground: View {
     var body: some View {
         ZStack {
             LinearGradient(colors: [Color(red: 0.008, green: 0.025, blue: 0.065), deepNavy, Color(red: 0.015, green: 0.045, blue: 0.105)], startPoint: .topLeading, endPoint: .bottomTrailing)
-            Circle().fill(neon.opacity(0.16)).frame(width: 310, height: 310).blur(radius: 95).offset(x: 150, y: -330)
-            Circle().fill(Color.blue.opacity(0.18)).frame(width: 280, height: 280).blur(radius: 100).offset(x: -160, y: 330)
+            RadialGradient(colors: [neon.opacity(0.22), .clear], center: .center, startRadius: 0, endRadius: 190).frame(width: 380, height: 380).offset(x: 150, y: -330)
+            RadialGradient(colors: [Color.blue.opacity(0.24), .clear], center: .center, startRadius: 0, endRadius: 180).frame(width: 360, height: 360).offset(x: -160, y: 330)
             GeometryReader { geo in
                 Path { p in
                     p.move(to: CGPoint(x: -30, y: geo.size.height * 0.25))
@@ -34,7 +34,6 @@ struct GlassPanel: ViewModifier {
             .background(RoundedRectangle(cornerRadius: radius).fill(LinearGradient(colors: [Color.white.opacity(0.105), glassFill, Color.black.opacity(0.38)], startPoint: .topLeading, endPoint: .bottomTrailing)))
             .clipShape(RoundedRectangle(cornerRadius: radius))
             .overlay(RoundedRectangle(cornerRadius: radius).stroke(LinearGradient(colors: [Color.white.opacity(0.34), stroke, Color.white.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.15))
-            .shadow(color: neon.opacity(0.12), radius: 14, x: 0, y: 7)
     }
 }
 
