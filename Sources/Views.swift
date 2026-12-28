@@ -71,6 +71,7 @@ struct CardView: View {
     @State private var busy = false
     @State private var pending = false
     private static var tx: [String: Bool] = [:]
+    private static var applied: [String: Bool] = [:]
 
     private var blocked: Bool { feature.status == "black" }
     private var statusText: String {
@@ -105,13 +106,15 @@ struct CardView: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 11)
             .frame(minHeight: 76)
-            .liquidGlass(20, stroke: blocked ? Color.red.opacity(0.5) : accent.opacity(0.58))
+            .liquidGlass(20, stroke: blocked ? Color.red.opacity(0.5) : accent.opacity(0.58)).drawingGroup()
         }
         .buttonStyle(PressStyle())
         .onAppear {
             let has = CardView.tx[feature.id] ?? Patch.hasTx(feature)
             CardView.tx[feature.id] = has
-            on = Applied.has(feature.id) && has
+            let ap = CardView.applied[feature.id] ?? Applied.has(feature.id)
+            CardView.applied[feature.id] = ap
+            on = ap && has
         }
         .opacity(blocked ? 0.55 : 1)
         .disabled(blocked)

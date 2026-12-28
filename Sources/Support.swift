@@ -65,22 +65,29 @@ extension URLSession {
 
 struct RemoteIcon: View {
     let url: URL
-    @State private var data: Data?
-    private static var cache: [String: Data] = [:]
+    @State private var img: UIImage?
+    private static var cache: [String: UIImage] = [:]
     var body: some View {
         Group {
-            if let d = data, let ui = UIImage(data: d) { Image(uiImage: ui).resizable().scaledToFill() }
-            else { Image(systemName: "square.stack.3d.up.fill").font(.system(size: 22)).foregroundColor(iceBlue).frame(maxWidth: .infinity, maxHeight: .infinity).liquidGlass(14) }
+            if let ui = img { Image(uiImage: ui).resizable().scaledToFill() }
+            else {
+                Image(systemName: "square.stack.3d.up.fill")
+                    .font(.system(size: 22)).foregroundColor(iceBlue)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(glassFill))
+            }
         }
         .frame(width: 53, height: 53).clipShape(RoundedRectangle(cornerRadius: 15))
         .overlay(RoundedRectangle(cornerRadius: 15).stroke(neon.opacity(0.5), lineWidth: 0.9))
         .onAppear { Task { await load() } }
     }
     private func load() async {
-        if let c = RemoteIcon.cache[url.absoluteString] { data = c; return }
-        guard data == nil else { return }
-        guard let (d, r) = try? await URLSession.shared.spData(for: URLRequest(url: url)), (r as? HTTPURLResponse)?.statusCode == 200 else { return }
-        RemoteIcon.cache[url.absoluteString] = d
-        await MainActor.run { data = d }
+        if let c = RemoteIcon.cache[url.absoluteString] { img = c; return }
+        guard img == nil else { return }
+        guard let (d, r) = try? await URLSession.shared.spData(for: URLRequest(url: url)),
+              (r as? HTTPURLResponse)?.statusCode == 200,
+              let ui = UIImage(data: d) else { return }
+        RemoteIcon.cache[url.absoluteString] = ui
+        await MainActor.run { img = ui }
     }
 }
