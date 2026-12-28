@@ -8,135 +8,86 @@ struct AuthView: View {
     @State private var busy = false
     @State private var armed = false
     @State private var error: String?
-
     private let labels = ["GATEWAY", "DEVICE AUTHENTICATING", "LICENSE"]
 
     var body: some View {
         VStack(spacing: 18) {
             Spacer()
-
             ZStack {
-                Circle().stroke(neon.opacity(0.2), lineWidth: 10)
-                Circle()
-                    .trim(from: 0, to: min(progress, 100) / 100)
-                    .stroke(error == nil ? neon : Color.red, style: StrokeStyle(lineWidth: 10, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(.linear(duration: 0.1))
-                VStack(spacing: 2) {
-                    Text("\(Int(min(progress, 100)))%").font(.system(size: 30, weight: .black).monospacedDigit())
-                    Text("SECURE STARTUP").font(.system(size: 9, weight: .bold)).foregroundColor(.gray)
+                Circle().stroke(neon.opacity(0.16), lineWidth: 10)
+                Circle().trim(from: 0, to: min(progress, 100) / 100)
+                    .stroke(LinearGradient(colors: [iceBlue, neon], startPoint: .topLeading, endPoint: .bottomTrailing), style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                    .rotationEffect(.degrees(-90)).animation(.linear(duration: 0.1))
+                Circle().stroke(neon.opacity(0.12), lineWidth: 1).padding(18)
+                VStack(spacing: 3) {
+                    Text("\(Int(min(progress, 100)))%").font(.system(size: 32, weight: .black, design: .rounded)).monospacedDigit().foregroundColor(.white)
+                    Text("SECURE STARTUP").font(.system(size: 9, weight: .heavy)).tracking(1.1).foregroundColor(iceBlue)
                 }
             }
-            .frame(width: 150, height: 150)
-            .modifier(Pulse(color: neon))
-
-            VStack(alignment: .leading, spacing: 8) {
+            .frame(width: 164, height: 164).modifier(Pulse(color: neon))
+            VStack(alignment: .leading, spacing: 12) {
                 ForEach(labels.indices, id: \.self) { i in
-                    HStack(spacing: 8) {
-                        Image(systemName: state(i))
-                            .foregroundColor(color(i))
-                            .font(.system(size: 13, weight: .bold))
-                        Text(labels[i]).font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(step > i ? .white : .gray)
+                    HStack(spacing: 10) {
+                        Image(systemName: state(i)).foregroundColor(color(i)).font(.system(size: 15, weight: .bold))
+                        Text(labels[i]).font(.system(size: 11, weight: .bold)).tracking(0.6).foregroundColor(step > i ? .white : .white.opacity(0.52))
                     }
                 }
             }
-
+            .padding(16).frame(maxWidth: .infinity, alignment: .leading).liquidGlass(19)
             if armed && !busy {
                 TextField("ENTER YOUR KEY", text: $key)
-                    .disableAutocorrection(true)
-                    .autocapitalization(.allCharacters)
-                    .padding(16)
-                    .background(RoundedRectangle(cornerRadius: 18).fill(Color.black.opacity(0.7)))
-                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(neon.opacity(0.35), lineWidth: 1))
+                    .disableAutocorrection(true).autocapitalization(.allCharacters)
+                    .font(.system(size: 15, weight: .semibold, design: .monospaced))
+                    .padding(16).liquidGlass(17)
             }
-
-            if let e = error {
-                Text(e).font(.system(size: 12)).foregroundColor(.red)
-            }
-
+            if let e = error { Text(e).font(.system(size: 12, weight: .semibold)).foregroundColor(.red).multilineTextAlignment(.center) }
             if armed {
-                Button {
-                    guard !busy, key.count >= 8 else { return }
-                    Task { await run() }
-                } label: {
-                    Text(busy ? "VERIFYING" : (error == nil ? "VERIFY" : "RETRY"))
-                        .font(.system(size: 15, weight: .heavy))
-                        .frame(maxWidth: .infinity).padding(.vertical, 16)
-                        .background(RoundedRectangle(cornerRadius: 24)
-                            .fill(key.count >= 8 ? Color.purple.opacity(0.7) : Color.purple.opacity(0.25)))
-                        .overlay(RoundedRectangle(cornerRadius: 24)
-                            .stroke(LinearGradient(colors: [.orange, .red, neon], startPoint: .leading, endPoint: .trailing),
-                                    lineWidth: 2))
-                }
-                .buttonStyle(PressStyle())
-                .disabled(busy || key.count < 8)
+                Button { guard !busy, key.count >= 8 else { return }; Task { await run() } } label: {
+                    HStack { Spacer(); Text(busy ? "VERIFYING" : (error == nil ? "VERIFY" : "RETRY")); Image(systemName: "arrow.right"); Spacer() }
+                        .font(.system(size: 14, weight: .heavy)).tracking(0.7).padding(.vertical, 16)
+                        .background(LinearGradient(colors: [iceBlue, Color(red: 0.05, green: 0.38, blue: 0.95), Color(red: 0.04, green: 0.24, blue: 0.72)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .clipShape(Capsule()).overlay(Capsule().stroke(Color.white.opacity(0.48), lineWidth: 1))
+                        .shadow(color: neon.opacity(0.28), radius: 13, y: 5)
+                }.buttonStyle(PressStyle()).disabled(busy || key.count < 8).opacity(key.count >= 8 ? 1 : 0.62)
             }
-
             Spacer()
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 22).padding(.vertical, 10)
         .onAppear { Task { await preflight() } }
     }
 
     func preflight() async {
         guard !armed else { return }
-        error = nil
-        progress = 0
-        step = 0
-        for _ in 0..<30 {
-            try? await Task.sleep(nanoseconds: 20_000_000)
-            progress += 1
-        }
-        step = 1
-        armed = true
+        error = nil; progress = 0; step = 0
+        for _ in 0..<30 { try? await Task.sleep(nanoseconds: 20_000_000); progress += 1 }
+        step = 1; armed = true
     }
-
     func state(_ i: Int) -> String {
         if step > i { return "checkmark.circle.fill" }
         if step == i && busy { return "circle.dotted" }
         return "circle"
     }
-
     func color(_ i: Int) -> Color {
         if step > i { return .green }
-        if step == i && busy { return neon }
-        return .gray.opacity(0.6)
+        if step == i && busy { return iceBlue }
+        return .white.opacity(0.4)
     }
-
     func run() async {
-        error = nil
-        busy = true
-        step = 1
-
+        error = nil; busy = true; step = 1
         do {
             let reply = try await API.shared.auth(key: key.trimmingCharacters(in: .whitespacesAndNewlines))
-            for _ in 0..<40 {
-                try? await Task.sleep(nanoseconds: 12_000_000)
-                progress += 1.5
-            }
+            for _ in 0..<40 { try? await Task.sleep(nanoseconds: 12_000_000); progress += 1.5 }
             step = 2
             let ms = (reply["expires_ts"] as? Double) ?? 0
             let exp = ms > 0 ? Date(timeIntervalSince1970: ms / 1000) : Date().addingTimeInterval(7 * 86400)
-            Session.save(key: key, expiry: exp)
-            progress = 100
+            Session.save(key: key, expiry: exp); progress = 100
             try? await Task.sleep(nanoseconds: 350_000_000)
-            busy = false
-            onSuccess()
-        } catch APIError.network {
-            busy = false
-            progress = 30
-            self.error = "NO CONNECTION"
-        } catch let e as APIError {
-            busy = false
-            progress = 30
-            step = 1
-            if case .http(let c, let m) = e { self.error = c == 426 ? "UPDATE REQUIRED - INSTALL THE NEW BUILD" : (m.isEmpty ? "COULD NOT VERIFY YOUR KEY" : m) } else { self.error = "COULD NOT VERIFY YOUR KEY" }
-        } catch {
-            busy = false
-            progress = 30
-            step = 1
-            self.error = "COULD NOT VERIFY YOUR KEY"
-        }
+            busy = false; onSuccess()
+        } catch APIError.network { busy = false; progress = 30; self.error = "NO CONNECTION" }
+        catch let e as APIError {
+            busy = false; progress = 30; step = 1
+            if case .http(let c, let m) = e { self.error = c == 426 ? "UPDATE REQUIRED - INSTALL THE NEW BUILD" : (m.isEmpty ? "COULD NOT VERIFY YOUR KEY" : m) }
+            else { self.error = "COULD NOT VERIFY YOUR KEY" }
+        } catch { busy = false; progress = 30; step = 1; self.error = "COULD NOT VERIFY YOUR KEY" }
     }
 }

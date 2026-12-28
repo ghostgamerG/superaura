@@ -1,23 +1,66 @@
 import SwiftUI
 
-let neon = Color(red: 0.80, green: 0.25, blue: 1.0)
+let neon = Color(red: 0.12, green: 0.66, blue: 1.0)
+let iceBlue = Color(red: 0.38, green: 0.84, blue: 1.0)
+let deepNavy = Color(red: 0.012, green: 0.035, blue: 0.085)
+let glassFill = Color(red: 0.035, green: 0.105, blue: 0.19).opacity(0.78)
+
+struct AppBackground: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(red: 0.008, green: 0.025, blue: 0.065), deepNavy, Color(red: 0.015, green: 0.045, blue: 0.105)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Circle().fill(neon.opacity(0.16)).frame(width: 310, height: 310).blur(radius: 95).offset(x: 150, y: -330)
+            Circle().fill(Color.blue.opacity(0.18)).frame(width: 280, height: 280).blur(radius: 100).offset(x: -160, y: 330)
+            GeometryReader { geo in
+                Path { p in
+                    p.move(to: CGPoint(x: -30, y: geo.size.height * 0.25))
+                    p.addCurve(to: CGPoint(x: geo.size.width + 30, y: geo.size.height * 0.12), control1: CGPoint(x: geo.size.width * 0.25, y: geo.size.height * 0.03), control2: CGPoint(x: geo.size.width * 0.68, y: geo.size.height * 0.42))
+                    p.move(to: CGPoint(x: -30, y: geo.size.height * 0.82))
+                    p.addCurve(to: CGPoint(x: geo.size.width + 30, y: geo.size.height * 0.7), control1: CGPoint(x: geo.size.width * 0.32, y: geo.size.height * 0.98), control2: CGPoint(x: geo.size.width * 0.7, y: geo.size.height * 0.56))
+                }
+                .stroke(LinearGradient(colors: [neon.opacity(0.02), neon.opacity(0.23), iceBlue.opacity(0.05)], startPoint: .leading, endPoint: .trailing), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
+                .blur(radius: 1)
+            }
+        }
+        .ignoresSafeArea()
+    }
+}
+
+struct GlassPanel: ViewModifier {
+    var radius: CGFloat = 22
+    var stroke: Color = neon.opacity(0.48)
+    func body(content: Content) -> some View {
+        content
+            .background(RoundedRectangle(cornerRadius: radius).fill(LinearGradient(colors: [Color.white.opacity(0.105), glassFill, Color.black.opacity(0.38)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+            .clipShape(RoundedRectangle(cornerRadius: radius))
+            .overlay(RoundedRectangle(cornerRadius: radius).stroke(LinearGradient(colors: [Color.white.opacity(0.34), stroke, Color.white.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.15))
+            .shadow(color: neon.opacity(0.12), radius: 14, x: 0, y: 7)
+    }
+}
+
+extension View {
+    func liquidGlass(_ radius: CGFloat = 22, stroke: Color = neon.opacity(0.48)) -> some View {
+        modifier(GlassPanel(radius: radius, stroke: stroke))
+    }
+}
 
 struct Pulse: ViewModifier {
     let color: Color
     @State private var on = false
     func body(content: Content) -> some View {
         content
-            .shadow(color: color.opacity(on ? 0.95 : 0.3), radius: on ? 10 : 3)
-            .animation(.easeInOut(duration: 1.3).repeatForever(autoreverses: true))
+            .shadow(color: color.opacity(on ? 0.65 : 0.2), radius: on ? 13 : 4)
             .onAppear { on = true }
+            .animation(Animation.easeInOut(duration: 2.0).repeatForever(autoreverses: true))
     }
 }
 
 struct PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.95 : 1)
-            .animation(.spring(response: 0.25, dampingFraction: 0.6))
+            .scaleEffect(configuration.isPressed ? 0.975 : 1)
+            .opacity(configuration.isPressed ? 0.9 : 1)
+            .animation(.spring(response: 0.28, dampingFraction: 0.78))
     }
 }
 
@@ -26,8 +69,11 @@ struct Badge: View {
     let color: Color
     var body: some View {
         Text(text)
-            .font(.system(size: 11, weight: .bold))
-            .padding(.horizontal, 9).padding(.vertical, 3)
-            .background(Capsule().fill(color.opacity(0.8)))
+            .font(.system(size: 10, weight: .bold))
+            .tracking(0.35)
+            .padding(.horizontal, 9).padding(.vertical, 4)
+            .background(Capsule().fill(color.opacity(0.2)))
+            .overlay(Capsule().stroke(color.opacity(0.55), lineWidth: 0.8))
+            .foregroundColor(color)
     }
 }
