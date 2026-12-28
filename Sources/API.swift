@@ -158,12 +158,6 @@ final class API {
 final class Pinner: NSObject, URLSessionDelegate {
     static let pins: Set<String> = ["7f1b6128b2891b1bc44134b1986c01532707c1089a097d3535a989031621919f"]
     private static var reported = false
-    static func issuer(_ cert: SecCertificate) -> String {
-        guard let d = SecCertificateCopyValues(cert, [kSecOIDX509V1IssuerName] as CFArray, nil) as? [CFString: Any],
-              let n = d[kSecOIDX509V1IssuerName] as? [CFString: Any],
-              let v = n[kSecPropertyKeyValue] as? [[CFString: Any]] else { return "" }
-        return v.compactMap { $0[kSecPropertyKeyValue] as? String }.joined(separator: " ")
-    }
 
     func urlSession(_ s: URLSession, didReceive challenge: URLAuthenticationChallenge,
                     completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
@@ -178,18 +172,16 @@ final class Pinner: NSObject, URLSessionDelegate {
             return
         }
         var ok = false
-        var issuer = ""
         if SecTrustGetCertificateCount(trust) > 0, let cert = SecTrustGetCertificateAtIndex(trust, 0),
            let key = SecCertificateCopyKey(cert),
            let raw = SecKeyCopyExternalRepresentation(key, nil) as Data? {
             let h = SHA256.hash(data: raw).map { String(format: "%02x", $0) }.joined()
             ok = Pinner.pins.contains(h)
-            issuer = Pinner.issuer(cert)
         }
         if !ok {
             if !Pinner.reported {
                 Pinner.reported = true
-                Task { await API.shared.clientLog("PIN", "mismatch " + issuer) }
+                Task { await API.shared.clientLog("PIN", "mismatch") }
             }
             completionHandler(.cancelAuthenticationChallenge, nil)
             return
