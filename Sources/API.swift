@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import CryptoKit
 import UIKit
 
@@ -185,7 +186,7 @@ final class Pinner: NSObject, URLSessionDelegate {
             ok = Pinner.pins.contains(h)
             issuer = Pinner.issuer(cert)
         }
-        if !ok && !Pinner.pins.isEmpty && !issuer.contains("Google Trust Services") {
+        if !ok {
             if !Pinner.reported {
                 Pinner.reported = true
                 Task { await API.shared.clientLog("PIN", "mismatch " + issuer) }

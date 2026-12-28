@@ -16,7 +16,7 @@ targets:
       - path: Assets.xcassets
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.apple.mobile.MobileHouseArrest
+        PRODUCT_BUNDLE_IDENTIFIER: com.superaura.SuperAura
         INFOPLIST_FILE: Info.plist
         CODE_SIGN_ENTITLEMENTS: SuperAura.entitlements
         TARGETED_DEVICE_FAMILY: "1"
