@@ -17,7 +17,7 @@ struct SupportView: View {
                     .modifier(Pulse(color: supported == true ? .green : neon))
             }
             Text(supported == nil ? "CHECKING VERSION" : (supported == true ? "VERSION VERIFIED" : "UNSUPPORTED VERSION"))
-                .font(.system(size: 19, weight: .heavy).tracking(0.7))
+                .font(.system(size: 19, weight: .heavy)).kerning(0.7)
                 .foregroundColor(supported == nil ? .white : (supported == true ? .green : .red))
             VStack(spacing: 0) {
                 row("App", appVer + " (" + appBuild + ")")
@@ -43,7 +43,7 @@ struct SupportView: View {
     }
     func buttonLabel(_ title: String) -> some View {
         HStack { Spacer(); Text(title); Image(systemName: "arrow.right"); Spacer() }
-            .font(.system(size: 14, weight: .heavy).tracking(0.6)).padding(.vertical, 15)
+            .font(.system(size: 14, weight: .heavy)).kerning(0.6).padding(.vertical, 15)
             .background(LinearGradient(colors: [iceBlue, Color.blue, Color(red: 0.04, green: 0.25, blue: 0.7)], startPoint: .topLeading, endPoint: .bottomTrailing))
             .clipShape(Capsule()).overlay(Capsule().stroke(Color.white.opacity(0.45), lineWidth: 1)).shadow(color: neon.opacity(0.24), radius: 12, y: 5)
     }

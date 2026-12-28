@@ -60,7 +60,7 @@ struct RootView: View {
         if pageList.isEmpty {
             VStack(spacing: 14) {
                 ProgressView().progressViewStyle(CircularProgressViewStyle(tint: neon)).scaleEffect(1.15)
-                Text(err ?? "LOADING CONTROLS").font(.system(size: 12, weight: .bold).tracking(1.2)).foregroundColor(.white.opacity(0.72))
+                Text(err ?? "LOADING CONTROLS").font(.system(size: 12, weight: .bold)).kerning(1.2).foregroundColor(.white.opacity(0.72))
                 if err != nil {
                     Button { Task { await load() } } label: {
                         Text("RETRY").font(.system(size: 13, weight: .heavy)).padding(.horizontal, 24).padding(.vertical, 11).liquidGlass(15)
