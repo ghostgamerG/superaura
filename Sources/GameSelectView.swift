@@ -6,6 +6,7 @@ struct GameSelectView: View {
 
     var body: some View {
         ZStack {
+            ScrollView(showsIndicators: false) {
             VStack(spacing: 15) {
                 Spacer(minLength: 8)
                 ZStack {
@@ -32,6 +33,7 @@ struct GameSelectView: View {
                     Text(UI.shared.footer).font(.system(size: 9, weight: .bold)).kern(3.4).foregroundColor(iceBlue.opacity(0.78))
                     Capsule().fill(neon.opacity(0.7)).frame(width: 34, height: 1)
                 }.padding(.bottom, 12)
+            }
             }
             .padding(.horizontal, 18)
             .opacity(show ? 1 : 0)

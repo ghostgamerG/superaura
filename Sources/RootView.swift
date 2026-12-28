@@ -70,7 +70,7 @@ struct RootView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onAppear { if !loaded { loaded = true; Task { await load() } } }
         } else {
-            PageView(page: pageList[min(selected, pageList.count - 1)], items: groups[min(selected, groups.count - 1)], endDate: endDate)
+            PageView(page: pageList[min(selected, pageList.count - 1)], items: groups[min(selected, groups.count - 1)], endDate: endDate, onRefresh: { Task { await load() } })
                 .id(selected).transition(.opacity)
                 .onAppear { if !loaded { loaded = true; Task { await load() } } }
         }

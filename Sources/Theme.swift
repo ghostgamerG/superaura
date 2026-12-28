@@ -32,8 +32,7 @@ struct GlassPanel: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(RoundedRectangle(cornerRadius: radius).fill(LinearGradient(colors: [Color.white.opacity(0.105), glassFill, Color.black.opacity(0.38)], startPoint: .topLeading, endPoint: .bottomTrailing)))
-            .clipShape(RoundedRectangle(cornerRadius: radius))
-            .overlay(RoundedRectangle(cornerRadius: radius).stroke(LinearGradient(colors: [Color.white.opacity(0.34), stroke, Color.white.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.15))
+            .overlay(RoundedRectangle(cornerRadius: radius).stroke(stroke, lineWidth: 1.1))
     }
 }
 

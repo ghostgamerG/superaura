@@ -21,6 +21,7 @@ struct SettingsView: View {
     var body: some View {
         ZStack {
             AppBackground()
+            ScrollView(showsIndicators: false) {
             VStack(spacing: 17) {
                 HStack {
                     Text("SETTINGS").font(.system(size: 20, weight: .heavy)).kern(0.8).foregroundColor(.white)
@@ -86,7 +87,9 @@ struct SettingsView: View {
                 }.liquidGlass(19)
                 Spacer()
                 Text("SUPER PROXY  v1.0").font(.system(size: 11, weight: .medium)).kern(1.2).foregroundColor(.white.opacity(0.42))
-            }.padding(18)
+            }
+            }
+            .padding(18)
         }.preferredColorScheme(.dark)
     }
     func row<C: View>(@ViewBuilder _ content: () -> C) -> some View { content().padding(14) }

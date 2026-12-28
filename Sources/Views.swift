@@ -28,6 +28,7 @@ struct PageView: View {
     let page: Page
     let items: [Feature]
     let endDate: Date
+    let onRefresh: () -> Void
     @State private var spin = 0.0
     @State private var now = Date()
 
@@ -37,7 +38,7 @@ struct PageView: View {
                 Image(systemName: page.titleIcon).foregroundColor(iceBlue).font(.system(size: 21, weight: .semibold))
                 Text(page.title).font(.system(size: 19, weight: .heavy)).kern(0.3)
                 Spacer()
-                Button { withAnimation(.easeInOut(duration: 0.7)) { spin += 360 } } label: {
+                Button { withAnimation(.easeInOut(duration: 0.7)) { spin += 360 }; onRefresh() } label: {
                     Image(systemName: "arrow.clockwise").foregroundColor(iceBlue).rotationEffect(.degrees(spin))
                         .frame(width: 38, height: 38).liquidGlass(19)
                 }.buttonStyle(PressStyle())
@@ -69,6 +70,7 @@ struct CardView: View {
     @State private var err: String?
     @State private var busy = false
     @State private var pending = false
+    private static var tx: [String: Bool] = [:]
 
     private var blocked: Bool { feature.status == "black" }
     private var statusText: String {
@@ -97,7 +99,7 @@ struct CardView: View {
                 HStack(spacing: 0) {
                     Capsule().fill(on ? LinearGradient(colors: [iceBlue, neon], startPoint: .topLeading, endPoint: .bottomTrailing) : LinearGradient(colors: [Color.white.opacity(0.13), Color.white.opacity(0.08)], startPoint: .top, endPoint: .bottom))
                         .frame(width: 43, height: 25)
-                        .overlay(Circle().fill(Color.white).frame(width: 19, height: 19).shadow(color: .black.opacity(0.35), radius: 3).offset(x: on ? 9 : -9))
+                        .overlay(Circle().fill(Color.white).frame(width: 19, height: 19).offset(x: on ? 9 : -9))
                         .overlay(Capsule().stroke(Color.white.opacity(0.38), lineWidth: 0.8))
                 }
             }
@@ -106,7 +108,11 @@ struct CardView: View {
             .liquidGlass(20, stroke: blocked ? Color.red.opacity(0.5) : accent.opacity(0.58))
         }
         .buttonStyle(PressStyle())
-        .onAppear { on = Applied.has(feature.id) && Patch.hasTx(feature) }
+        .onAppear {
+            let has = CardView.tx[feature.id] ?? Patch.hasTx(feature)
+            CardView.tx[feature.id] = has
+            on = Applied.has(feature.id) && has
+        }
         .opacity(blocked ? 0.55 : 1)
         .disabled(blocked)
     }
@@ -117,6 +123,7 @@ struct CardView: View {
         busy = true
         Task { await API.shared.clientLog("TAP", "\(feature.id) on=\(on)") }
         let next = !on
+        CardView.tx[feature.id] = next
         withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) { on = next }
         err = nil
         Sound.shared.toggle(on: next)
