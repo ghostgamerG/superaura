@@ -2,5 +2,6 @@ import SwiftUI
 
 @main
 struct SuperAuraApp: App {
-    var body: some Scene { WindowGroup { RootView() } }
+    @StateObject private var revealSession = RevealSession()
+    var body: some Scene { WindowGroup { RootView().environmentObject(revealSession) } }
 }

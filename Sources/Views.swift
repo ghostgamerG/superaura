@@ -43,14 +43,7 @@ struct PageView: View {
                         .frame(width: 38, height: 38).liquidGlass(19)
                 }.buttonStyle(PressStyle())
             }
-            HStack(spacing: 9) {
-                Image(systemName: "clock.fill").foregroundColor(iceBlue).font(.system(size: 15))
-                Text("TIME LEFT").font(.system(size: 11, weight: .heavy)).kern(0.8)
-                Spacer()
-                Text(timeText(now)).font(.system(size: 14, weight: .bold, design: .monospaced).monospacedDigit())
-            }
-            .padding(.horizontal, 14).padding(.vertical, 12).liquidGlass(17)
-            .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { now = $0 }
+            ClockRow(endDate: endDate)
             ScrollView(showsIndicators: false) {
                 LazyVStack(spacing: 11) { ForEach(items) { f in CardView(feature: f) } }
                     .padding(.vertical, 3).padding(.horizontal, 1)
@@ -106,7 +99,7 @@ struct CardView: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 11)
             .frame(minHeight: 76)
-            .liquidGlass(20, stroke: blocked ? Color.red.opacity(0.5) : accent.opacity(0.58)).drawingGroup()
+            .liquidGlass(20, stroke: blocked ? Color.red.opacity(0.5) : accent.opacity(0.58), shadow: false).drawingGroup()
         }
         .buttonStyle(PressStyle())
         .onAppear {
@@ -216,5 +209,26 @@ struct TabBar: View {
                 .overlay(RoundedRectangle(cornerRadius: 15).stroke(iceBlue.opacity(0.65), lineWidth: 0.8))
                 .matchedGeometryEffect(id: "tab", in: highlight)
         }
+    }
+}
+
+struct ClockRow: View {
+    let endDate: Date
+    @State private var now = Date()
+
+    var body: some View {
+            HStack(spacing: 9) {
+                Image(systemName: "clock.fill").foregroundColor(iceBlue).font(.system(size: 15))
+                Text("TIME LEFT").font(.system(size: 11, weight: .heavy)).kern(0.8)
+                Spacer()
+                Text(timeText(now)).font(.system(size: 14, weight: .bold, design: .monospaced).monospacedDigit())
+            }
+            .padding(.horizontal, 14).padding(.vertical, 12).liquidGlass(17)
+            .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { now = $0 }
+    }
+
+    private func timeText(_ now: Date) -> String {
+        let s = max(0, Int(endDate.timeIntervalSince(now)))
+        return String(format: "%dd  %02d:%02d:%02d", s / 86400, s % 86400 / 3600, s % 3600 / 60, s % 60)
     }
 }

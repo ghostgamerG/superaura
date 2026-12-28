@@ -29,6 +29,7 @@ struct AppBackground: View {
 struct GlassPanel: ViewModifier {
     var radius: CGFloat = 22
     var stroke: Color = neon.opacity(0.48)
+    var shadow: Bool = true
     func body(content: Content) -> some View {
         content
             .background(RoundedRectangle(cornerRadius: radius).fill(LinearGradient(colors: [Color.white.opacity(0.105), glassFill, Color.black.opacity(0.38)], startPoint: .topLeading, endPoint: .bottomTrailing)))
@@ -37,8 +38,8 @@ struct GlassPanel: ViewModifier {
 }
 
 extension View {
-    func liquidGlass(_ radius: CGFloat = 22, stroke: Color = neon.opacity(0.48)) -> some View {
-        modifier(GlassPanel(radius: radius, stroke: stroke))
+    func liquidGlass(_ radius: CGFloat = 22, stroke: Color = neon.opacity(0.48), shadow: Bool = true) -> some View {
+        modifier(GlassPanel(radius: radius, stroke: stroke, shadow: shadow))
     }
 }
 
