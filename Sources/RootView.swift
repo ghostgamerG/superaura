@@ -11,6 +11,7 @@ struct RootView: View {
     @State private var err: String?
     @State private var pageList: [Page] = []
     @State private var loaded = false
+    @State private var dir: CGFloat = 1
     @Environment(\.scenePhase) private var phase
 
     private var splashBinding: Binding<Bool> {
@@ -36,7 +37,7 @@ struct RootView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if stage == .panel && !pageList.isEmpty { TabBar(pages: pageList, selected: $selected, splash: splashBinding) }
+                if stage == .panel && !pageList.isEmpty { TabBar(pages: pageList, selected: $selected, splash: splashBinding, dir: $dir) }
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 5)
@@ -71,7 +72,8 @@ struct RootView: View {
             .onAppear { if !loaded { loaded = true; Task { await load() } } }
         } else {
             PageView(page: pageList[min(selected, pageList.count - 1)], items: groups[min(selected, groups.count - 1)], endDate: endDate, onRefresh: { Task { await load() } })
-                .id(selected).transition(.opacity)
+                .id(selected)
+                .transition(.asymmetric(insertion: .move(edge: dir > 0 ? .trailing : .leading).combined(with: .opacity), removal: .move(edge: dir > 0 ? .leading : .trailing).combined(with: .opacity)))
                 .onAppear { if !loaded { loaded = true; Task { await load() } } }
         }
     }

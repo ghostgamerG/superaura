@@ -45,7 +45,7 @@ struct PageView: View {
             }
             ClockRow(endDate: endDate)
             ScrollView(showsIndicators: false) {
-                LazyVStack(spacing: 11) { ForEach(items) { f in CardView(feature: f) } }
+                LazyVStack(spacing: 11) { ForEach(Array(items.enumerated()), id: \.element.id) { p in CardView(feature: p.element).smoothReveal(id: p.element.id, index: p.offset) } }
                     .padding(.vertical, 3).padding(.horizontal, 1)
             }
         }
@@ -178,12 +178,14 @@ struct TabBar: View {
     let pages: [Page]
     @Binding var selected: Int
     @Binding var splash: Bool
+    @Binding var dir: CGFloat
     @Namespace private var highlight
     var body: some View {
         HStack(spacing: 3) {
             ForEach(pages.indices, id: \.self) { i in
                 Button {
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.78)) { selected = i; splash = false }
+                    dir = CGFloat(i >= selected ? 1 : -1)
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { selected = i; splash = false }
                 } label: {
                     tab(i)
                 }.buttonStyle(PressStyle())
