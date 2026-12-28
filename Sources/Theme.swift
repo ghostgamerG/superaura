@@ -69,10 +69,21 @@ struct Badge: View {
     let color: Color
     var body: some View {
         Text(text)
-            .font(.system(size: 10, weight: .bold)).kerning(0.35)
+            .font(.system(size: 10, weight: .bold)).kern(0.35)
             .padding(.horizontal, 9).padding(.vertical, 4)
             .background(Capsule().fill(color.opacity(0.2)))
             .overlay(Capsule().stroke(color.opacity(0.55), lineWidth: 0.8))
             .foregroundColor(color)
     }
+}
+
+struct Kern: ViewModifier {
+    let v: CGFloat
+    func body(content: Content) -> some View {
+        if #available(iOS 16.0, *) { content.kerning(v) } else { content }
+    }
+}
+
+extension View {
+    func kern(_ v: CGFloat) -> some View { modifier(Kern(v: v)) }
 }

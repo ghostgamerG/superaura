@@ -21,7 +21,7 @@ struct AuthView: View {
                 Circle().stroke(neon.opacity(0.12), lineWidth: 1).padding(18)
                 VStack(spacing: 3) {
                     Text("\(Int(min(progress, 100)))%").font(.system(size: 32, weight: .black, design: .rounded).monospacedDigit()).foregroundColor(.white)
-                    Text("SECURE STARTUP").font(.system(size: 9, weight: .heavy)).kerning(1.1).foregroundColor(iceBlue)
+                    Text("SECURE STARTUP").font(.system(size: 9, weight: .heavy)).kern(1.1).foregroundColor(iceBlue)
                 }
             }
             .frame(width: 164, height: 164).modifier(Pulse(color: neon))
@@ -29,7 +29,7 @@ struct AuthView: View {
                 ForEach(labels.indices, id: \.self) { i in
                     HStack(spacing: 10) {
                         Image(systemName: state(i)).foregroundColor(color(i)).font(.system(size: 15, weight: .bold))
-                        Text(labels[i]).font(.system(size: 11, weight: .bold)).kerning(0.6).foregroundColor(step > i ? .white : .white.opacity(0.52))
+                        Text(labels[i]).font(.system(size: 11, weight: .bold)).kern(0.6).foregroundColor(step > i ? .white : .white.opacity(0.52))
                     }
                 }
             }
@@ -44,7 +44,7 @@ struct AuthView: View {
             if armed {
                 Button { guard !busy, key.count >= 8 else { return }; Task { await run() } } label: {
                     HStack { Spacer(); Text(busy ? "VERIFYING" : (error == nil ? "VERIFY" : "RETRY")); Image(systemName: "arrow.right"); Spacer() }
-                        .font(.system(size: 14, weight: .heavy)).kerning(0.7).padding(.vertical, 16)
+                        .font(.system(size: 14, weight: .heavy)).kern(0.7).padding(.vertical, 16)
                         .background(LinearGradient(colors: [iceBlue, Color(red: 0.05, green: 0.38, blue: 0.95), Color(red: 0.04, green: 0.24, blue: 0.72)], startPoint: .topLeading, endPoint: .bottomTrailing))
                         .clipShape(Capsule()).overlay(Capsule().stroke(Color.white.opacity(0.48), lineWidth: 1))
                         .shadow(color: neon.opacity(0.28), radius: 13, y: 5)
