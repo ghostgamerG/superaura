@@ -104,7 +104,7 @@ struct CardView: View {
             }
             .padding(.horizontal, 13).padding(.vertical, 12)
             .frame(minHeight: 74)
-            .liquidGlass(24, stroke: blocked ? Color.red.opacity(0.45) : accent.opacity(0.42), shadow: true)
+            .liquidGlass(24, stroke: blocked ? Color.red.opacity(0.45) : accent.opacity(0.42), shadow: false)
         }
         .buttonStyle(PressStyle())
         .onAppear { on = Applied.has(feature.id) && Patch.hasTx(feature) }
@@ -190,13 +190,12 @@ struct TabBar: View {
     @Binding var selected: Int
     @Binding var splash: Bool
     @Binding var dir: CGFloat
-    @Namespace private var highlight
     var body: some View {
         HStack(spacing: 3) {
             ForEach(pages.indices, id: \.self) { i in
                 Button {
                     dir = CGFloat(i >= selected ? 1 : -1)
-                    withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { selected = i; splash = false }
+                    withAnimation(.easeOut(duration: 0.18)) { selected = i; splash = false }
                 } label: { tab(i) }.buttonStyle(PressStyle())
             }
         }
@@ -218,7 +217,6 @@ struct TabBar: View {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(LinearGradient(colors: [neon.opacity(0.5), Color.blue.opacity(0.24)], startPoint: .topLeading, endPoint: .bottomTrailing))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(iceBlue.opacity(0.55), lineWidth: 0.8))
-                .matchedGeometryEffect(id: "tab", in: highlight)
         }
     }
 }

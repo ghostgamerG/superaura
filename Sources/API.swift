@@ -55,7 +55,12 @@ final class API {
         set { if newValue.isEmpty { Keychain.del("uk") } else { Keychain.set(newValue, "uk") } }
     }
 
-    let net = URLSession(configuration: .default, delegate: Pinner(), delegateQueue: nil)
+    let net: URLSession = {
+        let cfg = URLSessionConfiguration.default
+        cfg.timeoutIntervalForRequest = 60
+        cfg.timeoutIntervalForResource = 300
+        return URLSession(configuration: cfg, delegate: Pinner(), delegateQueue: nil)
+    }()
 
     var token: String {
         get {
@@ -146,6 +151,26 @@ final class API {
     }
 
     func download(feature fileId: String, expected: String?) async throws -> Data {
+        var last: Error = APIError.network
+        for attempt in 0..<3 {
+            do { return try await downloadOnce(feature: fileId, expected: expected) }
+            catch {
+                last = error
+                var retryable = true
+                if let a = error as? APIError {
+                    switch a {
+                    case .network, .hashMismatch: retryable = true
+                    case .http(let c, _): retryable = (c == 429 || c >= 500)
+                    }
+                }
+                if !retryable { throw error }
+                if attempt < 2 { try? await Task.sleep(nanoseconds: 700_000_000) }
+            }
+        }
+        throw last
+    }
+
+    private func downloadOnce(feature fileId: String, expected: String?) async throws -> Data {
         struct Tk: Decodable { let t: String; let e: Int; let n: String }
         let tk: Tk = try await send(Obf.pTicket + "?f=" + fileId)
         let (data, resp) = try await net.spData(for: request(Obf.pDown + "?f=" + fileId + "&t=" + tk.t + "&e=" + String(tk.e) + "&n=" + tk.n))
