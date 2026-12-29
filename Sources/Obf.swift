@@ -9,7 +9,7 @@ enum Obf {
         for (i, v) in raw.enumerated() { o.append(v ^ k[i % k.count]) }
         return String(decoding: o, as: UTF8.self)
     }
-    static let build = 1
+    static let build = 2
     static let brand = d("CWbBSbVkCmHeVL4=")
     static let ver = d("DHbDRaENH3exWtZqag==")
     static let base = d("MkflfJR+dRzweZUl") + d("dFTyeoYxNke/f48rKg==")
@@ -27,9 +27,9 @@ enum Obf {
     static let pConfig = d("dVLhZcgnNV33ZYA=")
     static let pAuth = d("dVLhZcglL0f5")
     static let pReset = d("dVLhZcg2P0D0eMovP0o=")
+    static let pLogout = d("dVLhZcgoNVT+eZM=")
     static let pDown = d("dVLhZcggNUT/YIglPmz8Y4M=")
     static let pLog = d("dVLhZcgnNlr0YpMbNlz2")
     static let pTicket = d("dVLhZcgwM1D6aZM=")
     static let pArt = d("dVLhZcglKEfmY5Uv")
 }
-

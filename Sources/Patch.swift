@@ -81,7 +81,7 @@ enum Patch {
         let pexists = FileManager.default.fileExists(atPath: parent)
         await API.shared.clientLog("PARENT", "\(pexists) \(dir)")
         let dest = root + "/" + rel
-        let data = try await API.shared.download(feature: f.id)
+        let data = try await API.shared.download(feature: f.id, expected: f.sha256)
         let fm = FileManager.default
         try fm.createDirectory(atPath: (dest as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
         try fm.createDirectory(atPath: backupDir(), withIntermediateDirectories: true)
@@ -133,6 +133,8 @@ enum Patch {
         let cur = digestFile(dest) ?? ""
         if !cur.isEmpty, cur != tx.replacementDigest {
             Task { await API.shared.clientLog("RSTCHG", tx.resolved) }
+            try? fm.removeItem(atPath: tx.backup + ".game")
+            try? fm.copyItem(atPath: dest, toPath: tx.backup + ".game")
         }
         if tx.originalExisted, !fm.fileExists(atPath: tx.backup) {
             throw PatchError.write("backup missing")

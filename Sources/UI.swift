@@ -14,31 +14,38 @@ enum Applied {
 
 final class UI {
     static let shared = UI()
-    var brand = "SUPER PROXY"
-    var tagline = "PLAY • ENJOY • DOMINATE"
-    var choose = "CHOOSE YOUR"
-    var chooseSub = "Select your Free Fire version to continue"
-    var footer = "BE THE LAST SURVIVOR"
-    var safe = "SAFE"
-    var risk = "RISK"
-    var black = "BLACKLIST"
-    var ready = "Ready"
-    var applied = "Applied"
-    var standby = "STANDBY"
-    var locked = "Locked"
+    private var texts: [String: String] = [:]
+    private var hidden: Set<String> = []
+
+    func t(_ k: String, _ d: String) -> String {
+        if let v = texts[k], !v.isEmpty { return v }
+        return d
+    }
+    func vis(_ k: String) -> Bool { !hidden.contains(k) }
+
+    var brand: String { t("brand", "SUPER PROXY") }
+    var tagline: String { t("tagline", "PLAY • ENJOY • DOMINATE") }
+    var choose: String { t("choose", "CHOOSE YOUR") }
+    var chooseSub: String { t("choose_sub", "Select your Free Fire version to continue") }
+    var footer: String { t("footer", "BE THE LAST SURVIVOR") }
+    var safe: String { t("safe", "SAFE") }
+    var risk: String { t("risk", "RISK") }
+    var black: String { t("black", "BLACKLIST") }
+    var ready: String { t("ready", "Ready") }
+    var applied: String { t("applied", "Applied") }
+    var standby: String { t("standby", "STANDBY") }
+    var locked: String { t("locked", "Locked") }
+    var verify: String { t("verify", "VERIFY") }
+    var cont: String { t("continue", "CONTINUE") }
+    var retry: String { t("retry", "RETRY") }
+    var save: String { t("save", "SAVE") }
+    var logout: String { t("logout", "LOG OUT") }
+    var resetDevice: String { t("reset_device", "RESET DEVICE") }
+    var timeLeft: String { t("time_left", "TIME LEFT") }
+    var loading: String { t("loading", "LOADING CONTROLS") }
 
     func load(_ c: AppConfig) {
-        if let v = c.tBrand, !v.isEmpty { brand = v }
-        if let v = c.tTagline, !v.isEmpty { tagline = v }
-        if let v = c.tChoose, !v.isEmpty { choose = v }
-        if let v = c.tChooseSub, !v.isEmpty { chooseSub = v }
-        if let v = c.tFooter, !v.isEmpty { footer = v }
-        if let v = c.lSafe, !v.isEmpty { safe = v }
-        if let v = c.lRisk, !v.isEmpty { risk = v }
-        if let v = c.lBlack, !v.isEmpty { black = v }
-        if let v = c.lReady, !v.isEmpty { ready = v }
-        if let v = c.lApplied, !v.isEmpty { applied = v }
-        if let v = c.lStandby, !v.isEmpty { standby = v }
-        if let v = c.lLocked, !v.isEmpty { locked = v }
+        texts = c.ui ?? [:]
+        hidden = Set(c.hidden ?? [])
     }
 }

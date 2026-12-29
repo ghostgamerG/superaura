@@ -35,6 +35,8 @@ struct AppConfig: Decodable {
     let lLocked: String?
     let tabs: [String: String]?
     let features: [FeatureItem]?
+    let ui: [String: String]?
+    let hidden: [String]?
 }
 
 struct Ack: Decodable {}
@@ -83,6 +85,14 @@ final class API {
 
     func iconURL(_ hash: String) -> URL { url(Obf.pArt + "/" + hash) }
 
+    func iconRequest(_ u: URL) -> URLRequest {
+        var r = URLRequest(url: u)
+        r.setValue(hwid, forHTTPHeaderField: Obf.hHwid)
+        r.setValue(UIDevice.current.systemVersion, forHTTPHeaderField: Obf.hIos)
+        r.setValue(UIDevice.current.model, forHTTPHeaderField: Obf.hDev)
+        return r
+    }
+
     private func request(_ path: String, method: String = "GET", body: [String: Any]? = nil) -> URLRequest {
         var r = URLRequest(url: url(path))
         r.httpMethod = method
@@ -115,7 +125,6 @@ final class API {
     func config() async throws -> AppConfig { try await send(Obf.pConfig) }
 
     func auth(key: String) async throws -> [String: Any] {
-        userKey = key
         token = ""
         var req = request(Obf.pAuth, method: "POST", body: ["key": key, Obf.kHwid: hwid, "b": Obf.build])
         req.setValue(Obf.hBearer + key, forHTTPHeaderField: Obf.hAuth)
@@ -123,15 +132,20 @@ final class API {
         guard let http = resp as? HTTPURLResponse else { throw APIError.network }
         let obj = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]) ?? [:]
         if http.statusCode != 200 { throw APIError.http(http.statusCode, (obj["message"] as? String) ?? (obj["error"] as? String) ?? "") }
+        userKey = key
         if let t = obj["token"] as? String { token = t }
         return obj
+    }
+
+    func logout() async {
+        let _: Ack? = try? await send(Obf.pLogout, method: "POST")
     }
 
     func resetKey() async throws {
         let _: Ack = try await send(Obf.pReset, method: "POST")
     }
 
-    func download(feature fileId: String) async throws -> Data {
+    func download(feature fileId: String, expected: String?) async throws -> Data {
         struct Tk: Decodable { let t: String; let e: Int; let n: String }
         let tk: Tk = try await send(Obf.pTicket + "?f=" + fileId)
         let (data, resp) = try await net.spData(for: request(Obf.pDown + "?f=" + fileId + "&t=" + tk.t + "&e=" + String(tk.e) + "&n=" + tk.n))
@@ -141,7 +155,7 @@ final class API {
             let body = String(decoding: data.prefix(180), as: UTF8.self)
             throw APIError.http(http.statusCode, "DWN \(fileId) :: \(body)")
         }
-        if let want = http.value(forHTTPHeaderField: "X-Mod-Sha256"), !want.isEmpty {
+        if let want = http.value(forHTTPHeaderField: "X-Mod-Sha256") ?? expected, !want.isEmpty {
             let got = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
             if got.lowercased() != want.lowercased() { throw APIError.hashMismatch }
         }
@@ -151,9 +165,19 @@ final class API {
     func clientLog(_ level: String, _ msg: String) async {
         let _: Ack? = try? await send(Obf.pLog, method: "POST", body: ["level": level, "message": msg])
     }
+
+    static func short(_ e: Error) -> String {
+        if let p = e as? PatchError { return p.short }
+        if let a = e as? APIError {
+            switch a {
+            case .http(let c, _): return "HTTP \(c)"
+            case .network: return "NETWORK"
+            case .hashMismatch: return "HASH MISMATCH"
+            }
+        }
+        return "ERROR"
+    }
 }
-
-
 
 final class Pinner: NSObject, URLSessionDelegate {
     static let pins: Set<String> = ["7f1b6128b2891b1bc44134b1986c01532707c1089a097d3535a989031621919f"]

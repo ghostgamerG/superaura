@@ -14,21 +14,8 @@ enum DeviceInfo {
     static var ios: String { UIDevice.current.systemVersion }
 
     static var supported: Bool {
-        let p = ios.split(separator: ".").map { Int($0) ?? 0 }
-        let major = p.first ?? 0
-        return major >= 14 && major <= 27
-    }
-
-    static let ranges: [(Int, Int, Int, Int)] = [(15, 0, 17, 9), (18, 0, 18, 9), (26, 0, 26, 9)]
-
-    static func within(_ v: String, _ r: (Int, Int, Int, Int)) -> Bool {
-        let p = v.split(separator: ".").map { Int($0) ?? 0 }
-        let major = p.count > 0 ? p[0] : 0
-        let minor = p.count > 1 ? p[1] : 0
-        if major < r.0 || major > r.2 { return false }
-        if major == r.0 && minor < r.1 { return false }
-        if major == r.2 && minor > r.3 { return false }
-        return true
+        let major = ios.split(separator: ".").compactMap { Int($0) }.first ?? 0
+        return major >= 14
     }
 
     private static let names: [String: String] = [

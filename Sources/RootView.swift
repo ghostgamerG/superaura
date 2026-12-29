@@ -22,7 +22,10 @@ struct RootView: View {
         ZStack {
             AppBackground()
             VStack(spacing: 12) {
-                if stage == .panel { HeaderView(onBack: { withAnimation(.easeInOut(duration: 0.3)) { stage = .game } }, onSettings: { showSettings = true }) }
+                if stage == .panel {
+                    HeaderView(onBack: { withAnimation(.easeInOut(duration: 0.3)) { stage = .game } },
+                               onSettings: { showSettings = true })
+                }
                 ZStack {
                     switch stage {
                     case .splash: SplashView().transition(.opacity)
@@ -37,7 +40,9 @@ struct RootView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if stage == .panel && !pageList.isEmpty { TabBar(pages: pageList, selected: $selected, splash: splashBinding, dir: $dir) }
+                if stage == .panel && !pageList.isEmpty {
+                    TabBar(pages: pageList, selected: $selected, splash: splashBinding, dir: $dir)
+                }
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 5)
@@ -46,6 +51,7 @@ struct RootView: View {
         .sheet(isPresented: $showSettings) { SettingsView() }
         .onReceive(NotificationCenter.default.publisher(for: .loggedOut)) { _ in
             loaded = false; pageList = []; groups = []; selected = 0
+            Applied.clear()
             withAnimation(.easeInOut(duration: 0.3)) { stage = .auth }
         }
         .onChange(of: phase) { p in if p == .active, stage == .panel { Task { await load() } } }
@@ -61,19 +67,26 @@ struct RootView: View {
         if pageList.isEmpty {
             VStack(spacing: 14) {
                 ProgressView().progressViewStyle(CircularProgressViewStyle(tint: neon)).scaleEffect(1.15)
-                Text(err ?? "LOADING CONTROLS").font(.system(size: 12, weight: .bold)).kern(1.2).foregroundColor(.white.opacity(0.72))
-                if err != nil {
+                Text(err ?? UI.shared.loading)
+                    .font(.system(size: 11, weight: .bold, design: .rounded)).kern(1.6)
+                    .foregroundColor(.white.opacity(0.7))
+                if err != nil && UI.shared.vis("retry") {
                     Button { Task { await load() } } label: {
-                        Text("RETRY").font(.system(size: 13, weight: .heavy)).padding(.horizontal, 24).padding(.vertical, 11).liquidGlass(15)
+                        Text(UI.shared.retry).font(.system(size: 12, weight: .bold, design: .rounded)).kern(1.2)
+                            .padding(.horizontal, 24).padding(.vertical, 11)
+                            .liquidGlass(15, stroke: neon.opacity(0.4))
                     }.buttonStyle(PressStyle())
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onAppear { if !loaded { loaded = true; Task { await load() } } }
         } else {
-            PageView(page: pageList[min(selected, pageList.count - 1)], items: groups[min(selected, groups.count - 1)], endDate: endDate, onRefresh: { Task { await load() } })
+            PageView(page: pageList[min(selected, pageList.count - 1)],
+                     items: groups[min(selected, groups.count - 1)],
+                     endDate: endDate, onRefresh: { Task { await load() } })
                 .id(selected)
-                .transition(.asymmetric(insertion: .move(edge: dir > 0 ? .trailing : .leading).combined(with: .opacity), removal: .move(edge: dir > 0 ? .leading : .trailing).combined(with: .opacity)))
+                .transition(.asymmetric(insertion: .move(edge: dir > 0 ? .trailing : .leading).combined(with: .opacity),
+                                        removal: .move(edge: dir > 0 ? .leading : .trailing).combined(with: .opacity)))
                 .onAppear { if !loaded { loaded = true; Task { await load() } } }
         }
     }
@@ -97,7 +110,7 @@ struct RootView: View {
             }
         } catch {
             await API.shared.clientLog("CFGFAIL", "\(error)")
-            await MainActor.run { err = "ERR \(error)" }
+            await MainActor.run { err = API.short(error) }
         }
     }
 }

@@ -6,6 +6,7 @@ struct Feature: Identifiable {
     let icon: String?
     let status: String
     let fileId: String?
+    let sha256: String?
     let rel: String?
     let addOnly: Bool?
 }
@@ -18,8 +19,6 @@ struct Page {
 }
 
 let relA = "Documents/contentcache/Compulsory/ios/gameassetbundles/avatar/assetindexer.U6Zffc4YIR3DslNj3cXvYGAqz58~3D"
-
-var pages: [Page] = []
 
 func tabIcon(_ t: String) -> String {
     switch t.lowercased() {
@@ -46,7 +45,9 @@ func buildPages(_ cfg: AppConfig) -> [Page] {
 
 func mapFeature(_ f: FeatureItem) -> Feature {
     let st = f.blocked == true ? "black" : (f.status ?? "safe")
+    let r = f.rel
     return Feature(id: f.id, title: f.title, icon: f.iconHash, status: st,
-                   fileId: f.fileId, rel: f.rel ?? relA, addOnly: f.addOnly)
+                   fileId: f.fileId, sha256: f.sha256,
+                   rel: (r?.isEmpty == false) ? r : relA, addOnly: f.addOnly)
 }
 
