@@ -13,7 +13,7 @@ struct AppBackground: View {
                            startPoint: .topLeading, endPoint: .bottomTrailing)
             Circle().fill(neon.opacity(0.18)).frame(width: 260, height: 260)
                 .blur(radius: 65).offset(x: 145, y: -300)
-            Circle().fill(Color.cyan.opacity(0.13)).frame(width: 220, height: 220)
+            Circle().fill(iceBlue.opacity(0.13)).frame(width: 220, height: 220)
                 .blur(radius: 70).offset(x: -150, y: 260)
             GeometryReader { geo in
                 Path { p in
