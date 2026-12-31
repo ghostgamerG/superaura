@@ -46,17 +46,42 @@ enum Patch {
         return rel
     }
 
+    private static func resolveOnce(bundle: String, rel: String) async -> (String?, String) {
+        await withCheckedContinuation { (cont: CheckedContinuation<(String?, String), Never>) in
+            var done = false
+            let lock = NSLock()
+            func finish(_ v: (String?, String)) {
+                lock.lock(); defer { lock.unlock() }
+                if done { return }
+                done = true
+                cont.resume(returning: v)
+            }
+            Task.detached(priority: .userInitiated) {
+                var e: NSString?
+                let r = SPContainer.dataPath(forBundle: bundle, rel: rel, error: &e)
+                finish((r, (e as String?) ?? "nil"))
+            }
+            DispatchQueue.global().asyncAfter(deadline: .now() + 9) { finish((nil, "resolve timeout")) }
+        }
+    }
+
+    private static func resolveRoot(bundle: String, rel: String) async -> (String?, String) {
+        var last: (String?, String) = (nil, "nil")
+        for _ in 0..<2 {
+            let r = await resolveOnce(bundle: bundle, rel: rel)
+            if r.0 != nil { return r }
+            last = r
+        }
+        return last
+    }
+
     static func apply(_ f: Feature) async throws {
         Task { await API.shared.clientLog("APY", "\(f.id)") }
         guard let rel0 = f.rel else { throw PatchError.container("no rel") }
         var root = rootCache[bundle]
         if root == nil || !FileManager.default.fileExists(atPath: root!) { root = nil }
         if root == nil {
-            let rr = await Task.detached(priority: .userInitiated) { () -> (String?, String) in
-                var e: NSString?
-                let r = SPContainer.dataPath(forBundle: bundle, rel: rel0, error: &e)
-                return (r, (e as String?) ?? "nil")
-            }.value
+            let rr = await resolveRoot(bundle: bundle, rel: rel0)
             guard let r0 = rr.0 else {
                 await API.shared.clientLog("CTFAIL", rr.1)
                 throw PatchError.container(rr.1)

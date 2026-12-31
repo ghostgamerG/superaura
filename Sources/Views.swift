@@ -107,7 +107,7 @@ struct CardView: View {
             .liquidGlass(24, stroke: blocked ? Color.red.opacity(0.45) : accent.opacity(0.42), shadow: false)
         }
         .buttonStyle(PressStyle())
-        .onAppear { on = Applied.has(feature.id) && Patch.hasTx(feature) }
+        .onAppear { if !busy { on = Applied.has(feature.id) && Patch.hasTx(feature) } }
         .opacity(blocked ? 0.55 : 1)
         .disabled(blocked)
     }
@@ -133,7 +133,11 @@ struct CardView: View {
         if next { Applied.add(feature.id) } else { Applied.remove(feature.id) }
         if next {
             Task {
-                do { try await Patch.apply(feature) }
+                do {
+                    try await Patch.apply(feature)
+                    if Patch.hasTx(feature) { Applied.add(feature.id); on = true }
+                    else { on = false; Applied.remove(feature.id); err = "NOT APPLIED" }
+                }
                 catch {
                     on = false; Applied.remove(feature.id)
                     err = API.short(error)
