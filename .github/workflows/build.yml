@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: "Bundle id override (blank = default app.superaura.v1)"
+        required: false
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -15,15 +20,22 @@ jobs:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
       - run: xcodegen generate
-      - run: |
+      - name: build
+        env:
+          BID: ${{ github.event.inputs.bundle_id }}
+        run: |
+          BID="${BID:-app.superaura.v1}"
+          echo "bundle id: $BID"
           xcodebuild -project SuperAura.xcodeproj -scheme SuperAura -configuration Release \
             -sdk iphoneos -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            PRODUCT_BUNDLE_IDENTIFIER="$BID" build
+          echo "BID=$BID" >> $GITHUB_ENV
       - run: |
           mkdir -p out/Payload
           cp -R build/Build/Products/Release-iphoneos/SuperAura.app out/Payload/
           cd out && zip -qry "../Super Proxy v1.ipa" Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: SuperProxy-v1-ipa
+          name: SuperProxy-v1-ipa-${{ env.BID }}
           path: Super Proxy v1.ipa

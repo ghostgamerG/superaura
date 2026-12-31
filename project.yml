@@ -17,7 +17,7 @@ targets:
       - path: Resources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.cauliflower5204.lake6974
+        PRODUCT_BUNDLE_IDENTIFIER: app.superaura.v1
         INFOPLIST_FILE: Info.plist
         CODE_SIGN_ENTITLEMENTS: SuperAura.entitlements
         TARGETED_DEVICE_FAMILY: "1"
