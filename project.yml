@@ -30,6 +30,8 @@ targets:
         SWIFT_OPTIMIZATION_LEVEL: "-Osize"
         SWIFT_COMPILATION_MODE: wholemodule
         GENERATE_INFOPLIST_FILE: "NO"
+    dependencies:
+      - sdk: FileProvider.framework
 schemes:
   SuperAura:
     build:

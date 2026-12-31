@@ -16,7 +16,7 @@
 <key>LSApplicationQueriesSchemes</key><array><string>filza</string><string>esign</string><string>gbox</string><string>trollstore</string><string>scarlet</string><string>feather</string><string>ksign</string></array>
 <key>UILaunchScreen</key><dict/>
 <key>FFWorseQueryAppGroup</key><string>group.7a995420c1f3befa.1</string>
-	<key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>
+	<key>LSRequiresIPhoneOS</key><true/><key>UIRequiresFullScreen</key><true/><key>UIUserInterfaceStyle</key><string>Dark</string><key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>
 <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
 </dict>
 </plist>
