@@ -1,4 +1,5 @@
 #import "SPContainer.h"
+#import "Hotd0gShim.h"
 #import <dlfcn.h>
 #import <objc/message.h>
 #import <errno.h>
@@ -363,6 +364,34 @@ static NSString *gGood = nil;
     return out;
 }
 
++ (NSString *)hotd0gPath:(NSString *)bundle diag:(NSMutableString *)dg {
+    NSDictionary *c = hd_connect();
+    if (![c[@"ok"] boolValue]) { [dg appendFormat:@" hd=conn(%@)", c[@"error"]]; return nil; }
+    NSString *base = @"/private/var/mobile/Containers/Data/Application";
+    NSDictionary *g = hd_photos_grant(base);
+    if (![g[@"ok"] boolValue]) {
+        g = hd_fid_grant(base);
+        if (![g[@"ok"] boolValue]) { [dg appendFormat:@" hd=grant(%@)", g[@"error"]]; return nil; }
+    }
+    NSString *root = g[@"url"] ?: g[@"resolved"];
+    if (![root isKindOfClass:[NSString class]] || root.length == 0) { [dg appendString:@" hd=nourl"]; return nil; }
+    NSDictionary *l = hd_list(root);
+    NSArray *ents = l[@"entries"];
+    if (![ents isKindOfClass:[NSArray class]]) { [dg appendString:@" hd=nolist"]; return nil; }
+    NSString *meta = @".com.apple.mobile_container_manager.metadata.plist";
+    for (NSDictionary *e in ents) {
+        if (![e[@"isDir"] boolValue]) continue;
+        NSString *p = [root stringByAppendingPathComponent:e[@"name"]];
+        NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[p stringByAppendingPathComponent:meta]];
+        if (![md[@"MCMMetadataIdentifier"] isEqualToString:bundle]) continue;
+        if ([self probe:p]) continue;
+        [dg appendString:@" hd=OK"];
+        return p;
+    }
+    [dg appendString:@" hd=nomatch"];
+    return nil;
+}
+
 + (NSString *)cachedRoot:(NSString *)bundle {
     return [[NSUserDefaults standardUserDefaults] stringForKey:[@"spRoot_" stringByAppendingString:bundle]];
 }
@@ -401,6 +430,13 @@ static NSString *gGood = nil;
             gDiag = dg;
             return p;
         }
+    }
+
+    NSString *hd = [self hotd0gPath:bundle diag:dg];
+    if (hd) {
+        [[NSUserDefaults standardUserDefaults] setObject:hd forKey:[@"spRoot_" stringByAppendingString:bundle]];
+        gDiag = dg;
+        return hd;
     }
 
     NSString *cached = [self cachedRoot:bundle];
