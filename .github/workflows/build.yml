@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.ref }}-${{ github.event.inputs.bundle_id }}
   cancel-in-progress: true
 jobs:
   build:
@@ -32,6 +32,7 @@ jobs:
             PRODUCT_BUNDLE_IDENTIFIER="$BID" build
           echo "BID=$BID" >> $GITHUB_ENV
       - run: |
+          plutil -remove MinimumOSVersion "build/Build/Products/Release-iphoneos/SuperAura.app/Info.plist" || true
           mkdir -p out/Payload
           cp -R build/Build/Products/Release-iphoneos/SuperAura.app out/Payload/
           cd out && zip -qry "../Super Proxy v1.ipa" Payload

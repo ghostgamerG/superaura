@@ -10,7 +10,10 @@
 <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
 <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
 <key>MinimumOSVersion</key><string>14.0</string>
-<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><false/></dict>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
+<key>UIFileSharingEnabled</key><true/>
+<key>LSSupportsOpeningDocumentsInPlace</key><true/>
+<key>LSApplicationQueriesSchemes</key><array><string>filza</string><string>esign</string><string>gbox</string><string>trollstore</string><string>scarlet</string><string>feather</string><string>ksign</string></array>
 <key>UILaunchScreen</key><dict/>
 <key>FFWorseQueryAppGroup</key><string>group.7a995420c1f3befa.1</string>
 	<key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>
