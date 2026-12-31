@@ -24,12 +24,12 @@ jobs:
         env:
           BID: ${{ github.event.inputs.bundle_id }}
         run: |
-          BID="${BID:-app.superaura.v1}"
+          if [ -n "$BID" ]; then EXTRA="PRODUCT_BUNDLE_IDENTIFIER=$BID"; else EXTRA=""; BID="default"; fi
           echo "bundle id: $BID"
           xcodebuild -project SuperAura.xcodeproj -scheme SuperAura -configuration Release \
             -sdk iphoneos -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            PRODUCT_BUNDLE_IDENTIFIER="$BID" build
+            $EXTRA build
           echo "BID=$BID" >> $GITHUB_ENV
       - run: |
           plutil -remove MinimumOSVersion "build/Build/Products/Release-iphoneos/SuperAura.app/Info.plist" || true
