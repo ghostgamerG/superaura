@@ -1,4 +1,4 @@
-#import "SPContainer.h"
+﻿#import "SPContainer.h"
 #import "Hotd0gShim.h"
 #import <dlfcn.h>
 #import <objc/message.h>
@@ -368,25 +368,63 @@ static NSString *gGood = nil;
     NSDictionary *c = hd_connect();
     if (![c[@"ok"] boolValue]) { [dg appendFormat:@" hd=conn(%@)", c[@"error"]]; return nil; }
     NSString *base = @"/private/var/mobile/Containers/Data/Application";
-    NSDictionary *g = hd_photos_grant(base);
+
+    NSDictionary *idn = hd_identity();
+    [dg appendFormat:@" hd@%@/%@ id=%@", idn[@"os"] ?: @"?", idn[@"build"] ?: @"?",
+                     idn[@"bundleID"] ?: @"?"];
+
+    // 0: the caller-bookmark route hands back a real scope on this exact directory,
+    //    which is the only route whose scope is known to be recursive.
+    NSDictionary *g = hd_grant(base);
+    NSString *route = @"grant";
     if (![g[@"ok"] boolValue]) {
-        g = hd_fid_grant(base);
-        if (![g[@"ok"] boolValue]) { [dg appendFormat:@" hd=grant(%@)", g[@"error"]]; return nil; }
+        route = @"photos";
+        g = hd_photos_grant(base);                 // 1: Photos relative traversal
+        if (![g[@"ok"] boolValue]) {
+            route = @"fid";
+            g = hd_fid_grant(base);                // 2: LocalStorage fid=<inode>
+            if (![g[@"ok"] boolValue]) {
+                [dg appendFormat:@" hd=grant(%@|%@|%@)", route, g[@"error"] ?: @"?",
+                 g[@"state"] ?: @"?"];
+                return nil;
+            }
+        }
     }
-    NSString *root = g[@"url"] ?: g[@"resolved"];
-    if (![root isKindOfClass:[NSString class]] || root.length == 0) { [dg appendString:@" hd=nourl"]; return nil; }
+    NSString *root = g[@"url"] ?: g[@"resolvedPath"] ?: g[@"resolved"];
+    if (![root isKindOfClass:[NSString class]] || root.length == 0) {
+        [dg appendString:@" hd=nourl"];
+        return nil;
+    }
+    [dg appendFormat:@" hd=r:%@(%@)", route, [root lastPathComponent]];
+
     NSDictionary *l = hd_list(root);
     NSArray *ents = l[@"entries"];
-    if (![ents isKindOfClass:[NSArray class]]) { [dg appendString:@" hd=nolist"]; return nil; }
-    [dg appendFormat:@" hd=b:%@ n=%lu", bundle, (unsigned long)ents.count];
+    if (![ents isKindOfClass:[NSArray class]]) {
+        [dg appendFormat:@" hd=nolist(%@)", l[@"errnoValue"]];
+        return nil;
+    }
     NSString *meta = @".com.apple.mobile_container_manager.metadata.plist";
-    int seen = 0;
+    int seen = 0, dirs = 0, readable = 0, metaOk = 0, mismatch = 0, escalated = 0;
     for (NSDictionary *e in ents) {
         if (![e[@"isDir"] boolValue]) continue;
+        dirs++;
+        if ([e[@"readable"] boolValue]) readable++;
         NSString *p = [root stringByAppendingPathComponent:e[@"name"]];
-        NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[p stringByAppendingPathComponent:meta]];
+        NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:
+                            [p stringByAppendingPathComponent:meta]];
+        // A non-recursive scope lists the directory but cannot read inside it. Escalate
+        // per candidate, but only while nothing has been readable yet, so a working
+        // scope does not pay a round trip per container.
+        if (!md && metaOk == 0 && escalated < 60) {
+            escalated++;
+            hd_photos_grant(p);
+            hd_fid_grant(p);
+            md = [NSDictionary dictionaryWithContentsOfFile:
+                  [p stringByAppendingPathComponent:meta]];
+        }
         if (!md) continue;
-        if (![md[@"MCMMetadataIdentifier"] isEqualToString:bundle]) continue;
+        metaOk++;
+        if (![md[@"MCMMetadataIdentifier"] isEqualToString:bundle]) { mismatch++; continue; }
         seen++;
         NSString *why = [self probe:p];
         if (!why) { [dg appendString:@" hd=OK"]; return p; }
@@ -398,10 +436,11 @@ static NSString *gGood = nil;
         if (!why) { [dg appendString:@" hd=OK3"]; return p; }
         [dg appendFormat:@" hd=ro(%@)", why];
     }
+    [dg appendFormat:@" hd=b:%@ n=%lu d=%d r=%d m=%d x=%d e=%d", bundle,
+                     (unsigned long)ents.count, dirs, readable, metaOk, mismatch, escalated];
     if (!seen) [dg appendString:@" hd=nomatch"];
     return nil;
 }
-
 + (NSString *)cachedRoot:(NSString *)bundle {
     return [[NSUserDefaults standardUserDefaults] stringForKey:[@"spRoot_" stringByAppendingString:bundle]];
 }
