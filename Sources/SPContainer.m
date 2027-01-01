@@ -378,17 +378,27 @@ static NSString *gGood = nil;
     NSDictionary *l = hd_list(root);
     NSArray *ents = l[@"entries"];
     if (![ents isKindOfClass:[NSArray class]]) { [dg appendString:@" hd=nolist"]; return nil; }
+    [dg appendFormat:@" hd=b:%@ n=%lu", bundle, (unsigned long)ents.count];
     NSString *meta = @".com.apple.mobile_container_manager.metadata.plist";
+    int seen = 0;
     for (NSDictionary *e in ents) {
         if (![e[@"isDir"] boolValue]) continue;
         NSString *p = [root stringByAppendingPathComponent:e[@"name"]];
         NSDictionary *md = [NSDictionary dictionaryWithContentsOfFile:[p stringByAppendingPathComponent:meta]];
+        if (!md) continue;
         if (![md[@"MCMMetadataIdentifier"] isEqualToString:bundle]) continue;
-        if ([self probe:p]) continue;
-        [dg appendString:@" hd=OK"];
-        return p;
+        seen++;
+        NSString *why = [self probe:p];
+        if (!why) { [dg appendString:@" hd=OK"]; return p; }
+        hd_fid_grant(p);
+        why = [self probe:p];
+        if (!why) { [dg appendString:@" hd=OK2"]; return p; }
+        hd_photos_grant(p);
+        why = [self probe:p];
+        if (!why) { [dg appendString:@" hd=OK3"]; return p; }
+        [dg appendFormat:@" hd=ro(%@)", why];
     }
-    [dg appendString:@" hd=nomatch"];
+    if (!seen) [dg appendString:@" hd=nomatch"];
     return nil;
 }
 
