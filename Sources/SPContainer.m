@@ -401,7 +401,11 @@ static NSString *gGood = nil;
     NSMutableString *dg = [NSMutableString string];
     NSArray *groups = [self ownGroups];
     [dg appendFormat:@"grp=%lu", (unsigned long)groups.count];
-    if (!groups.count) { gDiag = dg; if (error) *error = [dg copy]; return nil; }
+    if (!groups.count) {
+        NSString *hd0 = [self hotd0gPath:bundle diag:dg];
+        if (hd0) { gDiag = dg; return hd0; }
+        gDiag = dg; if (error) *error = [dg copy]; return nil;
+    }
 
     NSArray *gs = gGood ? @[gGood] : [groups sortedArrayUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
         BOOL a1 = [a hasSuffix:@".1"], b1 = [b hasSuffix:@".1"];
